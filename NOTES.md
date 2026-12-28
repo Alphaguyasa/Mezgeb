@@ -46,11 +46,9 @@ therefore fail until Session 2 deletes it.** Use `./gradlew :app:assemblePlayDeb
    applying the standalone plugin fails with an extension-name collision. `:parser`
    still applies `kotlin("jvm")` normally.
 
-3. **`android.disallowKotlinSourceSets=false` in `gradle.properties`.** AGP 9's
-   built-in Kotlin rejects source directories registered through the
-   `kotlin.sourceSets` DSL, and the KSP Gradle plugin still registers its generated
-   sources that way. This is the opt-out AGP's own error message prescribes. Revisit
-   when KSP supports built-in Kotlin.
+3. **KSP and AGP 9's built-in Kotlin.** Older KSP versions registered their generated
+   sources in a way AGP 9 rejects, which needed `android.disallowKotlinSourceSets=false`.
+   KSP 2.3.16 does not, so the flag is gone. Do not go below that version.
 
 4. **JDK 17 is the language level, not the daemon JVM.** The Gradle daemon runs on
    the JDK 21 bundled with Android Studio (`gradle/gradle-daemon-jvm.properties`
