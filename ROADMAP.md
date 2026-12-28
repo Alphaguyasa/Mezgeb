@@ -89,6 +89,8 @@ versioned as `<kotlin>-<ksp>`. The comment in `libs.versions.toml` and the
 
 ## Done
 
+- 2026-12-28 · Payments an older build recorded twice from one message are flagged once
+  as "may be counted twice", for the shop to settle. Nothing is deleted. Tests.
 - 2026-11-18 · Share the reminder: the customer screen can share the filled-in credit
   reminder through the share sheet (Telegram or any app), without a phone number, only
   when money is owed. A person still picks the app and presses send. Tests.

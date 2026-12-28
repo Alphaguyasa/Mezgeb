@@ -6,6 +6,7 @@ import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
 import et.alpha.mezgeb.capture.BackgroundFailureLog
 import et.alpha.mezgeb.capture.PrivacyPurgeGate
+import et.alpha.mezgeb.capture.SameMessageScan
 import et.alpha.mezgeb.data.local.seed.DatabaseSeeder
 import et.alpha.mezgeb.data.settings.SettingsRepository
 import et.alpha.mezgeb.di.ApplicationScope
@@ -31,6 +32,8 @@ class MezgebApplication : Application(), Configuration.Provider {
     @Inject lateinit var closingCheck: ClosingCheckScheduler
 
     @Inject lateinit var privacyPurge: PrivacyPurgeGate
+
+    @Inject lateinit var sameMessageScan: SameMessageScan
 
     @Inject lateinit var failures: BackgroundFailureLog
 
@@ -62,6 +65,9 @@ class MezgebApplication : Application(), Configuration.Provider {
             // they should not survive an update by a minute longer than they have to.
             // The gate scans once per installed version, not on every launch.
             runCatching { privacyPurge.runIfDue() }.onFailure { failures.record() }
+
+            // Once per ledger: points out payments a build before R30 counted twice.
+            runCatching { sameMessageScan.runIfDue() }.onFailure { failures.record() }
 
             runCatching { seeder.seed() }.onFailure { failures.record() }
             // Capture health measures silence from here until the first message

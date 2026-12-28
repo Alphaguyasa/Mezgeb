@@ -474,6 +474,32 @@ interface TransactionDao {
     @Query("UPDATE transactions SET possibleDuplicateOfId = NULL WHERE id = :id")
     suspend fun clearPossibleDuplicate(id: String)
 
+    /**
+     * Flags every later transaction made from a message that already has one, pointing
+     * at the first. Returns how many rows it flagged.
+     *
+     * First and later by `rowid`, the order they were written: both rows carry the
+     * message's own time, so `occurredAt` cannot tell them apart. A pair with one side
+     * deleted is settled already and is left alone.
+     */
+    @Query(
+        """
+        UPDATE transactions
+        SET possibleDuplicateOfId = (
+            SELECT first.id FROM transactions AS first
+            WHERE first.rawMessageId = transactions.rawMessageId AND first.isDeleted = 0
+            ORDER BY first.rowid LIMIT 1
+        )
+        WHERE isDeleted = 0 AND rawMessageId IS NOT NULL AND possibleDuplicateOfId IS NULL
+          AND EXISTS (
+            SELECT 1 FROM transactions AS first
+            WHERE first.rawMessageId = transactions.rawMessageId AND first.isDeleted = 0
+              AND first.rowid < transactions.rowid
+          )
+        """,
+    )
+    suspend fun flagSameMessageTwice(): Int
+
     @Query("UPDATE transactions SET isReconciled = :isReconciled, reconciliationSessionId = :sessionId WHERE id = :id")
     suspend fun setReconciled(id: String, isReconciled: Boolean, sessionId: String?)
 
