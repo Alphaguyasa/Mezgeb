@@ -486,15 +486,15 @@ interface TransactionDao {
         """
         UPDATE transactions
         SET possibleDuplicateOfId = (
-            SELECT first.id FROM transactions AS first
-            WHERE first.rawMessageId = transactions.rawMessageId AND first.isDeleted = 0
-            ORDER BY first.rowid LIMIT 1
+            SELECT earlier.id FROM transactions AS earlier
+            WHERE earlier.rawMessageId = transactions.rawMessageId AND earlier.isDeleted = 0
+            ORDER BY earlier.rowid LIMIT 1
         )
         WHERE isDeleted = 0 AND rawMessageId IS NOT NULL AND possibleDuplicateOfId IS NULL
           AND EXISTS (
-            SELECT 1 FROM transactions AS first
-            WHERE first.rawMessageId = transactions.rawMessageId AND first.isDeleted = 0
-              AND first.rowid < transactions.rowid
+            SELECT 1 FROM transactions AS earlier
+            WHERE earlier.rawMessageId = transactions.rawMessageId AND earlier.isDeleted = 0
+              AND earlier.rowid < transactions.rowid
           )
         """,
     )
