@@ -60,7 +60,7 @@ class CaptureCoordinator @Inject constructor(
     private val settings: SettingsRepository,
     private val ids: IdGenerator,
     private val clock: Clock,
-) {
+) : MessageSink {
 
     private val mutex = Mutex()
 
@@ -70,7 +70,7 @@ class CaptureCoordinator @Inject constructor(
      */
     private val allowlist = SenderAllowlist.DEFAULT
 
-    suspend fun capture(message: CapturedMessage): CaptureOutcome = mutex.withLock {
+    override suspend fun capture(message: CapturedMessage): CaptureOutcome = mutex.withLock {
         // Before anything is written. Banks send PINs and one-time codes over SMS in
         // cleartext, from the same senders as payment messages, so they pass the
         // allowlist and would otherwise sit in the ledger — visible in the review

@@ -30,8 +30,9 @@ object DatabaseModule {
      * shop's ledger in the field.
      *
      * The file name is asked for once, here, at process start. That is what makes demo
-     * mode safe: with the demo flag set, the real ledger's file is never named, never
-     * opened, and so cannot be written to by anything the demo does.
+     * mode safe: with the demo flag set, every screen and every DAO injected here is on
+     * the demo's file, so nothing the demo does can write to the real ledger. The one
+     * thing that still opens the real file is `LiveCapture`, for payments arriving meanwhile.
      */
     @Provides
     @Singleton

@@ -50,9 +50,9 @@ class DemoModeStore @Inject constructor(
     }
 
     /**
-     * The database Room should open. The real ledger's file is never named while demo
-     * mode is on, which is what "disabling restores the real database untouched"
-     * actually rests on: it is not restored, it is never opened.
+     * The database the app's screens should open. The real ledger is not named here while
+     * demo mode is on, which is what "disabling brings your own ledger back" rests on:
+     * nothing is restored, and only `LiveCapture` adds to it meanwhile.
      */
     fun databaseName(): String =
         if (isEnabled()) DEMO_DATABASE else MezgebDatabase.NAME

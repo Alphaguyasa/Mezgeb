@@ -374,9 +374,9 @@
     <!-- Demo mode -->
     <string name="settings_demo">የናሙና መረጃ</string>
     <string name="settings_demo_title">ናሙና</string>
-    <string name="settings_demo_body">መተግበሪያውን በናሙና ሱቅ ሞልተው ይመልከቱ። የእርስዎ መዝገብ ተለይቶ ይቀመጣል እንጂ አይለወጥም።</string>
+    <string name="settings_demo_body">መተግበሪያውን በናሙና ሱቅ ሞልተው ይመልከቱ። የእርስዎ መዝገብ ተለይቶ ይቀመጣል፤ በዚህ ጊዜ የሚመጡ ክፍያዎችም እዚያው ይመዘገባሉ።</string>
     <string name="settings_demo_enable_title">የናሙና መረጃ ይታይ?</string>
-    <string name="settings_demo_enable_body">መዝገብ እንደገና ተጀምሮ የሦስት ወር ክፍያ፣ ደንበኞችና ዱቤ ያለው የናሙና ሱቅ ያሳያል። የእርስዎ መዝገብ አይነካም፤ ይህን ሲያጠፉ ይመለሳል።</string>
+    <string name="settings_demo_enable_body">መዝገብ እንደገና ተጀምሮ የሦስት ወር ክፍያ፣ ደንበኞችና ዱቤ ያለው የናሙና ሱቅ ያሳያል። የእርስዎ መዝገብ ይጠበቃል፤ በዚህ ጊዜ የሚመጡ ክፍያዎችም እዚያው ይመዘገባሉ። ይህን ሲያጠፉ ይመለሳል።</string>
     <string name="settings_demo_enable_confirm">ናሙናውን አሳይ</string>
     <string name="settings_demo_disable_title">ወደ መዝገብዎ ይመለሱ?</string>
     <string name="settings_demo_disable_body">መዝገብ እንደገና ተጀምሮ የእርስዎን መዝገብ ያሳያል። የናሙናው ሱቅ ይሰረዛል።</string>

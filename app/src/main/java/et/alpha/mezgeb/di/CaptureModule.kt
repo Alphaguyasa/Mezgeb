@@ -5,6 +5,8 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import et.alpha.mezgeb.capture.BacklogReprocessor
+import et.alpha.mezgeb.capture.LiveCapture
+import et.alpha.mezgeb.capture.MessageSink
 import et.alpha.mezgeb.capture.ParserProvider
 import et.alpha.mezgeb.capture.RuleBackedParserProvider
 import et.alpha.mezgeb.capture.WorkManagerBacklogReprocessor
@@ -24,6 +26,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class CaptureModule {
+
+    @Binds
+    @Singleton
+    abstract fun bindMessageSink(sink: LiveCapture): MessageSink
 
     @Binds
     @Singleton
