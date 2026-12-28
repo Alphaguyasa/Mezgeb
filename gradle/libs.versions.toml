@@ -2,7 +2,7 @@
 # --- Build tooling ---
 agp = "9.5.3"
 # Not 2.5 yet: Hilt 2.61 reads Kotlin metadata up to 2.4 and fails the build on newer.
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 # Since 2.3, KSP has its own version and no longer names a Kotlin release.
 ksp = "2.3.16"
 
@@ -43,7 +43,7 @@ androidxTestCore = "1.7.0"
 espressoCore = "3.7.0"
 turbine = "1.2.1"
 mockk = "1.14.13"
-robolectric = "4.16.1"
+robolectric = "4.18.1"
 # The instrumented android-all jar Robolectric runs tests against. Pinned so Gradle
 # resolves it up front instead of Robolectric fetching it mid-test-run.
 robolectricAndroidAll = "14-robolectric-10818077-i7"
