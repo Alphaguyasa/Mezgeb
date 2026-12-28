@@ -1,0 +1,115 @@
+name: Signed release
+
+# Builds the two release APKs and signs them with the release key. By hand, or for a
+# version tag. Nothing is published: the signed APKs are artifacts of the run.
+#
+# The key lives in four repository secrets:
+#   ANDROID_KEYSTORE_BASE64     base64 of mezgeb-release.jks
+#   ANDROID_KEYSTORE_PASSWORD
+#   ANDROID_KEY_ALIAS
+#   ANDROID_KEY_PASSWORD
+# While they are missing the release still builds, unsigned, and the run says so.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  # What can break a release build is tried before it lands, and never signed.
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "app/build.gradle.kts"
+      - "app/proguard-rules.pro"
+      - "gradle/libs.versions.toml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # The certificate every release must carry. An APK signed with another key cannot
+  # update an installed Mezgeb: the shop would have to uninstall, and lose the ledger.
+  CERTIFICATE_SHA256: 8b75399a87f4d4470cb30ff375052d82e428b66c7cc75863ed8918c01a17d45c
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # Written outside the checkout, so no later step can pick the key up by accident.
+      - name: Read the release key
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          KEYSTORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_ALIAS || '' }}
+          KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_PASSWORD || '' }}
+        run: |
+          missing=""
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            [ -n "${!name}" ] || missing="$missing ANDROID_$name"
+          done
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -n "$missing" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Not signed. Missing repository secrets:$missing"
+            echo "Not signed. Missing repository secrets:$missing" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          # A backslash is an escape character in a .properties file.
+          escape() { printf '%s' "$1" | sed 's/\\/\\\\/g'; }
+          {
+            echo "storeFile=$RUNNER_TEMP/release.jks"
+            echo "storePassword=$(escape "$KEYSTORE_PASSWORD")"
+            echo "keyAlias=$(escape "$KEY_ALIAS")"
+            echo "keyPassword=$(escape "$KEY_PASSWORD")"
+          } > keystore.properties
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      # The run number only grows, so a later release always installs over an earlier one.
+      - name: Build both release APKs
+        env:
+          MEZGEB_VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew :app:assemblePlayRelease :app:assembleDirectRelease --stacktrace
+
+      - name: Remove the key
+        if: always()
+        run: rm -f keystore.properties "$RUNNER_TEMP/release.jks"
+
+      - name: Check the signature
+        if: steps.key.outputs.signed == 'true'
+        run: |
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          for apk in $(find app/build/outputs/apk -path '*release*' -name '*.apk'); do
+            found="$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)"
+            if [ "$found" != "$CERTIFICATE_SHA256" ]; then
+              echo "::error::$apk is signed with $found, not with the release key."
+              exit 1
+            fi
+            echo "$(basename "$apk"): $(stat -c %s "$apk") bytes, signed" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Upload the signed APKs
+        if: steps.key.outputs.signed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: mezgeb-release-${{ github.run_number }}
+          path: app/build/outputs/apk/**/release/*.apk
+          if-no-files-found: error
+          retention-days: 90

@@ -19,16 +19,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The Gradle daemon is pinned to JDK 21 (gradle/gradle-daemon-jvm.properties);
       # both modules still compile to JVM target 17.
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       # Pure-JVM parser first: the fastest signal, and the accuracy harness that
       # fails the build on any wrong extracted value.
@@ -72,7 +72,7 @@ jobs:
         run: ./gradlew :app:jacocoPlayDebugReport --stacktrace
 
       - name: Upload coverage report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-play-debug
           path: app/build/reports/jacoco/jacocoPlayDebugReport/
@@ -81,7 +81,7 @@ jobs:
 
       - name: Upload test and lint reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports
           path: |
@@ -90,7 +90,7 @@ jobs:
           retention-days: 7
 
       - name: Upload play debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: app-play-debug
           path: app/build/outputs/apk/play/debug/*.apk
@@ -98,7 +98,7 @@ jobs:
           retention-days: 14
 
       - name: Upload direct debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: app-direct-debug
           path: app/build/outputs/apk/direct/debug/*.apk
