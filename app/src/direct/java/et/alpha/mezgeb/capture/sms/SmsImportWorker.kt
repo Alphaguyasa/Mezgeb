@@ -22,6 +22,7 @@ import et.alpha.mezgeb.R
 import et.alpha.mezgeb.capture.CaptureCoordinator
 import et.alpha.mezgeb.capture.CaptureOutcome
 import et.alpha.mezgeb.capture.CapturedMessage
+import et.alpha.mezgeb.capture.MessageSink
 import et.alpha.mezgeb.data.settings.SettingsRepository
 import et.alpha.mezgeb.domain.model.CaptureSource
 import java.time.Clock
@@ -45,7 +46,7 @@ class SmsImportWorker @AssistedInject constructor(
     @Assisted private val context: Context,
     @Assisted params: WorkerParameters,
     private val reader: InboxSource,
-    private val coordinator: CaptureCoordinator,
+    private val ledger: MessageSink,
     private val settings: SettingsRepository,
     private val clock: Clock,
 ) : CoroutineWorker(context, params) {
@@ -76,7 +77,7 @@ class SmsImportWorker @AssistedInject constructor(
             for (row in page.rows) {
                 if (row.date > newestDate) newestDate = row.date
 
-                val outcome = coordinator.capture(
+                val outcome = ledger.capture(
                     CapturedMessage(
                         sender = row.address,
                         body = row.body,

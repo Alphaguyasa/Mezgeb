@@ -81,9 +81,8 @@ class DemoModeStoreTest {
 
         store.setEnabled(true)
 
-        // The real ledger's file is never named while the demo is on. That is what
-        // "disabling restores the real database untouched" rests on: it is not
-        // restored, it is never opened.
+        // The screens never open the real ledger's file while the demo is on. That is
+        // what "disabling brings your own ledger back" rests on: nothing is restored.
         assertEquals(DemoModeStore.DEMO_DATABASE, store.databaseName())
     }
 

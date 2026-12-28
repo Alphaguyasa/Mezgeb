@@ -196,7 +196,7 @@ class SmsImportWorkerTest : DatabaseTest() {
                         context = appContext,
                         params = workerParameters,
                         reader = source,
-                        coordinator = coordinator,
+                        ledger = coordinator,
                         settings = settings,
                         clock = Clock.fixed(Instant.ofEpochMilli(T0), ZoneOffset.UTC),
                     )

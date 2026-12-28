@@ -4,8 +4,8 @@ import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import dagger.hilt.android.AndroidEntryPoint
-import et.alpha.mezgeb.capture.CaptureCoordinator
 import et.alpha.mezgeb.capture.CapturedMessage
+import et.alpha.mezgeb.capture.MessageSink
 import et.alpha.mezgeb.data.settings.SettingsRepository
 import et.alpha.mezgeb.di.ApplicationScope
 import et.alpha.mezgeb.domain.model.CaptureSource
@@ -30,7 +30,8 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MezgebNotificationListener : NotificationListenerService() {
 
-    @Inject lateinit var coordinator: CaptureCoordinator
+    /** The real ledger, also while the demo is shown; see `LiveCapture`. */
+    @Inject lateinit var ledger: MessageSink
 
     @Inject lateinit var filters: NotificationSourceFilterProvider
 
@@ -86,6 +87,6 @@ class MezgebNotificationListener : NotificationListenerService() {
             receivedAt = sbn.postTime,
             source = CaptureSource.NOTIFICATION,
         )
-        scope.launch { coordinator.capture(message) }
+        scope.launch { ledger.capture(message) }
     }
 }
