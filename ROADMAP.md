@@ -65,12 +65,10 @@ deleting the plaintext file afterwards.
 **Blocked: see the decision log A2.** This needs real anonymized samples from a
 phone, which a cloud run cannot collect.
 
-### R12 · P2 · S: Revisit `android.disallowKotlinSourceSets=false`
-This is an AGP 9 opt-out kept because KSP registered its sources the old way. KSP is at
-2.3.16 since 2026-12-28; try the build without the flag and remove it if it passes.
-
 ## Done
 
+- 2026-12-28 · R12: `android.disallowKotlinSourceSets=false` is gone; KSP registers its generated
+  sources the new way and the build no longer needs the opt-out.
 - 2026-12-28 · Payments an older build recorded twice from one message are flagged once
   as "may be counted twice", for the shop to settle. Nothing is deleted. Tests.
 - 2026-12-28 · R39: payments that arrive while the demo is shown are recorded in the
