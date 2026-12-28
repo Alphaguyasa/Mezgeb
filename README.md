@@ -13,6 +13,9 @@ Ethiopia, with no network permission and no account to sign up for.
 **Read-only with respect to money.** The app never initiates, sends, or authorizes a
 payment.
 
+For shop owners: [what it does and what it costs](docs/SALES_SHEET.md)
+([በአማርኛ](docs/SALES_SHEET.am.md)).
+
 ---
 
 ## Screenshots
