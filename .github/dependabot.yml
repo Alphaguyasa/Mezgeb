@@ -16,9 +16,8 @@ updates:
       prefix: "chore"
       include: scope
     groups:
-      # KSP is versioned as <kotlin>-<ksp> and must track Kotlin exactly
-      # (gradle/libs.versions.toml). Bumping one without the other breaks the build, so
-      # they always travel in one PR, majors included.
+      # KSP reads what the Kotlin compiler produces, so the two travel in one PR,
+      # majors included.
       kotlin-and-ksp:
         patterns:
           # Not "org.jetbrains.kotlin*": that would also catch kotlinx (coroutines,
@@ -39,6 +38,8 @@ updates:
           - minor
           - patch
     ignore:
+      # Holds the PIN hash; see the comment in libs.versions.toml.
+      - dependency-name: "androidx.security:security-crypto"
       # The instrumented android-all jar is pinned to the build Robolectric expects
       # (see the comment in libs.versions.toml). It moves together with Robolectric,
       # by hand, never on its own.
