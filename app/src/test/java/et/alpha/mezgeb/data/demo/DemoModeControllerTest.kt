@@ -74,8 +74,8 @@ class DemoModeControllerTest {
         assertTrue(controller.enable().isSuccess)
         controller.disable()
 
-        // Not "restored" — never opened. The real file is not named while the flag is
-        // set, which is what the promise in the settings screen actually rests on.
+        // Not "restored": the controller never opens the real file, which is what the
+        // promise in the settings screen rests on.
         val survived = openReal { db ->
             TransactionRepository(db.transactionDao(), db.rawMessageDao())
                 .listTransactions(TransactionFilter())
