@@ -139,6 +139,9 @@ class TransactionRepository @Inject constructor(
 
     suspend fun clearPossibleDuplicate(id: String) = transactionDao.clearPossibleDuplicate(id)
 
+    /** Flags payments recorded twice from one message; see `SameMessageScan`. */
+    suspend fun flagSameMessageTwice(): Int = transactionDao.flagSameMessageTwice()
+
     /** Candidates for "which payment settled this debt?". See the credit book. */
     suspend fun unlinkedIncomingSince(since: Long): List<Transaction> =
         transactionDao.unlinkedIncomingSince(since).map { it.toDomain() }

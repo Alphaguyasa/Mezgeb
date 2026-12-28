@@ -76,6 +76,8 @@ versioned as `<kotlin>-<ksp>`. The comment in `libs.versions.toml` and the
 
 ## Done
 
+- 2026-12-28 · Payments an older build recorded twice from one message are flagged once
+  as "may be counted twice", for the shop to settle. Nothing is deleted. Tests.
 - 2026-12-28 · R39: payments that arrive while the demo is shown are recorded in the
   shop's own ledger, not in the example shop that is deleted afterwards. `LiveCapture`
   opens the real file beside the demo, for capture only. Settings says so. Tests on real files.
