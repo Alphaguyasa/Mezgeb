@@ -23,8 +23,11 @@ android {
         applicationId = "et.alpha.mezgeb"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        // The release workflow passes a number that only grows, so each release installs
+        // over the last one. Every other build is 1.0 with code 1.
+        val release = providers.environmentVariable("MEZGEB_VERSION_CODE").orNull?.toIntOrNull()
+        versionCode = release ?: 1
+        versionName = if (release != null) "1.0.$release" else "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
