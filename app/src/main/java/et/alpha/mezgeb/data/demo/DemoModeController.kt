@@ -22,8 +22,9 @@ import javax.inject.Singleton
  * ledger, which is the failure everyone would rather have.
  *
  * The real database is not backed up, copied, or restored when demo mode is enabled.
- * It is simply never opened — [DemoModeStore.databaseName] returns the other file, and
- * Hilt builds the singleton around it at process start. "Untouched" here is literal.
+ * The screens simply never open it: [DemoModeStore.databaseName] returns the other file,
+ * and Hilt builds the singleton around it at process start. Payments that arrive during
+ * the demo are the one thing still added to it, by `LiveCapture`.
  *
  * Switching requires a restart because the database is a `@Singleton`: reaching every
  * DAO, repository and open cursor to re-point them at a different file would mean an
