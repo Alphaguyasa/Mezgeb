@@ -16,7 +16,10 @@ plugins {
 android {
     namespace = "et.alpha.mezgeb"
     compileSdk {
-        version = release(37)
+        // Compose BOM 2026.12 refuses to compile against less than 37.1.
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {

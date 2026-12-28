@@ -47,6 +47,23 @@ jobs:
           assembleDirectDebug
           --stacktrace
 
+      # The app promises that nothing leaves the phone. A library update can break that
+      # quietly, by bringing a permission or an HTTP client of its own.
+      - name: No network permission and no HTTP client
+        run: |
+          manifests="$(find app/build/intermediates/merged_manifest -name AndroidManifest.xml)"
+          [ -n "$manifests" ] || { echo "::error::no merged manifest to check"; exit 1; }
+          if grep -HE 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' $manifests; then
+            echo "::error::a build has a network permission"; exit 1
+          fi
+          for flavor in play direct; do
+            ./gradlew -q :app:dependencies --configuration "${flavor}ReleaseRuntimeClasspath" > "$RUNNER_TEMP/$flavor.txt"
+            grep -q 'androidx.room' "$RUNNER_TEMP/$flavor.txt" || { echo "::error::no dependency list for $flavor"; exit 1; }
+            if grep -iE 'okhttp|retrofit|io\.ktor|volley|cronet|httpclient|firebase|play-services' "$RUNNER_TEMP/$flavor.txt"; then
+              echo "::error::$flavor brings in a network library"; exit 1
+            fi
+          done
+
       # Lint warnings never fail the build, and the reports below are uploaded only
       # when something does fail, so on a green build nobody saw them. The two real
       # bugs lint found in August were found by reading the report by hand. AGP always

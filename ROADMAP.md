@@ -66,13 +66,8 @@ deleting the plaintext file afterwards.
 phone, which a cloud run cannot collect.
 
 ### R12 · P2 · S: Revisit `android.disallowKotlinSourceSets=false`
-This is an AGP 9 opt-out kept because KSP registered its sources the old way. Check
-whether the current KSP supports built-in Kotlin, and remove the flag if it does.
-Note (2026-10-18): Dependabot PR #17 moves KSP to `2.3.12`, which is no longer
-versioned as `<kotlin>-<ksp>`. The comment in `libs.versions.toml` and the
-`kotlin-and-ksp` group reasoning assume the old scheme. Do this item together with
-#17 once A7 is answered. (2026-10-26: #17 is superseded by #40, the same group with
-26 updates, Gradle 9.8.2 and Compose BOM 2026.09.00. CI is green on it.)
+This is an AGP 9 opt-out kept because KSP registered its sources the old way. KSP is at
+2.3.16 since 2026-12-28; try the build without the flag and remove it if it passes.
 
 ## Done
 
