@@ -37,7 +37,7 @@ The next milestone. Its items come before the rest of the open list.
 - [x] A signed release workflow; it needs the four keystore secrets to sign (2026-12-28)
 - [x] A weekly "money you may have missed" card built from the reconcile results (2026-11-18)
 - [x] A guided demo tour over demo mode, Amharic first (2026-11-18)
-- [ ] A one-page sales sheet (problem, promise, price), for approval: drafted, waiting on the decision log A10
+- [x] A one-page sales sheet (problem, promise, price) in English and Amharic: docs/SALES_SHEET.md (2026-12-28)
 
 ## M-after: Daily habit
 
