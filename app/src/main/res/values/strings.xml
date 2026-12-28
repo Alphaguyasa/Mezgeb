@@ -423,9 +423,9 @@
     <!-- Demo mode -->
     <string name="settings_demo">Demo data</string>
     <string name="settings_demo_title">Demo</string>
-    <string name="settings_demo_body">Fill the app with an example shop so you can look around. Your own ledger is set aside, not changed.</string>
+    <string name="settings_demo_body">Fill the app with an example shop so you can look around. Your own ledger is set aside, and payments that arrive meanwhile are still added to it.</string>
     <string name="settings_demo_enable_title">Show demo data?</string>
-    <string name="settings_demo_enable_body">Mezgeb will restart and show an example shop with three months of payments, customers and credit. Your own records are untouched and come back when you turn this off.</string>
+    <string name="settings_demo_enable_body">Mezgeb will restart and show an example shop with three months of payments, customers and credit. Your own records are kept, payments that arrive meanwhile are still added to them, and they come back when you turn this off.</string>
     <string name="settings_demo_enable_confirm">Show the demo</string>
     <string name="settings_demo_disable_title">Return to your ledger?</string>
     <string name="settings_demo_disable_body">Mezgeb will restart with your own records. The example shop is deleted.</string>

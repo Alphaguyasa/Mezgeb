@@ -195,7 +195,8 @@ Install: `adb install app/build/outputs/apk/play/debug/app-play-debug.apk`
 On first launch the app asks for notification access. **Settings → Demo mode** seeds a
 90-day shop — transactions, customers carrying credit, a filled review queue and a closed
 reconciliation period — so the app can be evaluated in ten seconds without waiting for a
-real payment to arrive. Disabling it points the app back at the real ledger, untouched.
+real payment to arrive. Payments that arrive meanwhile still go into the real ledger, and
+disabling the demo points the app back at it.
 
 ### Release builds
 
@@ -212,6 +213,12 @@ keyPassword=…
 Without that file the release build still compiles and stays **unsigned**, rather than
 falling back to the debug key — a debug-signed APK installs and runs and looks exactly
 like a release, signed with a key every Android SDK on earth has the private half of.
+
+The **Signed release** workflow (Actions, by hand or for a `v*` tag) builds both flavors
+and signs them when the repository has the secrets `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. It refuses an
+APK that does not carry the release certificate, and it publishes nothing: the APKs are
+artifacts of the run.
 
 Release APK size is 3.07 MB for both flavors.
 
