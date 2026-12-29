@@ -88,6 +88,12 @@ jobs:
           MEZGEB_VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew :app:assemblePlayRelease :app:assembleDirectRelease --stacktrace
 
+      - name: Report the APK sizes
+        run: |
+          find app/build/outputs/apk -path '*release*' -name '*.apk' | sort | while read -r apk; do
+            echo "$(basename "$apk"): $(stat -c %s "$apk") bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
       - name: Remove the key
         if: always()
         run: rm -f keystore.properties "$RUNNER_TEMP/release.jks"
@@ -102,7 +108,7 @@ jobs:
               echo "::error::$apk is signed with $found, not with the release key."
               exit 1
             fi
-            echo "$(basename "$apk"): $(stat -c %s "$apk") bytes, signed" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "$(basename "$apk"): signed with the release key" | tee -a "$GITHUB_STEP_SUMMARY"
           done
 
       - name: Upload the signed APKs

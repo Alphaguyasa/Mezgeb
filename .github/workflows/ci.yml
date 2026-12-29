@@ -86,7 +86,17 @@ jobs:
       # The play unit tests already ran above, so this only writes the report. It is
       # uploaded on every green build, because the uncovered lines are the useful part.
       - name: Coverage report (play debug)
-        run: ./gradlew :app:jacocoPlayDebugReport --stacktrace
+        run: |
+          ./gradlew :app:jacocoPlayDebugReport --stacktrace
+          python3 - <<'PY'
+          import glob, re
+          report = glob.glob("app/build/reports/jacoco/jacocoPlayDebugReport/**/*.xml", recursive=True)[0]
+          text = open(report, encoding="utf-8").read()
+          for kind in ("INSTRUCTION", "LINE"):
+              # The last counter of a kind is the total for the whole app.
+              missed, covered = map(int, re.findall(rf'type="{kind}" missed="(\d+)" covered="(\d+)"', text)[-1])
+              print(f"coverage {kind.lower()}: {100 * covered / (missed + covered):.1f}%")
+          PY
 
       - name: Upload coverage report
         uses: actions/upload-artifact@v7
