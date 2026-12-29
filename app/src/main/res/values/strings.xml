@@ -535,6 +535,9 @@
     <string name="today_backup_reminder_body_stale">Your last backup is more than 30 days old. If the phone is lost or broken, everything since then goes with it.</string>
     <string name="today_backup_reminder_action">Back up now</string>
     <string name="today_backup_reminder_dismiss">Not now</string>
+    <string name="ledger_unreadable_title">The ledger could not be opened</string>
+    <string name="ledger_unreadable_body">The key that protects the ledger on this phone is gone, or the file is damaged. Mezgeb has started an empty ledger. Nothing was deleted: the old file is still on the phone. If you have a backup, restore it in Settings.</string>
+    <string name="ledger_unreadable_dismiss">OK</string>
     <string name="today_failures_title">Something could not be saved</string>
     <plurals name="today_failures_body">
         <item quantity="one">This happened %1$d time, last on %2$s. It usually means the phone\'s storage is full, so free up some space. A payment that arrived then may be missing: compare your telebirr and bank messages with the ledger.</item>

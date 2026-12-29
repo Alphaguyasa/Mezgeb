@@ -2,6 +2,7 @@ package et.alpha.mezgeb.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -18,6 +19,7 @@ import et.alpha.mezgeb.data.local.dao.ParserRuleDao
 import et.alpha.mezgeb.data.local.dao.RawMessageDao
 import et.alpha.mezgeb.data.local.dao.ReconciliationSessionDao
 import et.alpha.mezgeb.data.local.dao.TransactionDao
+import et.alpha.mezgeb.data.local.vault.LedgerVault
 import javax.inject.Singleton
 
 @Module
@@ -39,10 +41,16 @@ object DatabaseModule {
     fun provideDatabase(
         @ApplicationContext context: Context,
         demoMode: DemoModeStore,
+        openHelpers: SupportSQLiteOpenHelper.Factory,
     ): MezgebDatabase =
         Room.databaseBuilder(context, MezgebDatabase::class.java, demoMode.databaseName())
+            .openHelperFactory(openHelpers)
             .addMigrations(*Migrations.ALL)
             .build()
+
+    /** Opens the ledger encrypted. Everything that opens [MezgebDatabase.NAME] must use it. */
+    @Provides
+    fun provideOpenHelperFactory(vault: LedgerVault): SupportSQLiteOpenHelper.Factory = vault
 
     @Provides fun provideRawMessageDao(db: MezgebDatabase): RawMessageDao = db.rawMessageDao()
 

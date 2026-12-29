@@ -3,6 +3,7 @@ package et.alpha.mezgeb.capture
 import android.app.Application
 import android.content.Context
 import androidx.room.Room
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import et.alpha.mezgeb.data.demo.DemoModeController
 import et.alpha.mezgeb.data.demo.DemoModeStore
@@ -141,7 +142,11 @@ class LiveCaptureTest {
             ids = ids,
             clock = clock,
         )
-        return LiveCapture(context, db, coordinator, settings.repository, ids, clock, json, scope)
+        return LiveCapture(
+            context, db, coordinator, settings.repository, ids, clock, json, scope,
+            // SQLCipher is native code for phones; the emulator tests cover it.
+            FrameworkSQLiteOpenHelperFactory(),
+        )
     }
 
     private val ids = object : IdGenerator {

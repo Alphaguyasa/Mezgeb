@@ -317,6 +317,12 @@ dependencies {
     implementation(libs.androidx.room.paging)
     ksp(libs.androidx.room.compiler)
 
+    // Encrypts the ledger file (data/local/vault). Local code only: a native SQLite with
+    // AES, no network. It adds a few megabytes per processor type.
+    implementation(libs.sqlcipher.android)
+    implementation(libs.androidx.sqlite)
+    implementation(libs.androidx.sqlite.framework)
+
     // Paging, for the ledger's transaction list (Session 5 consumes it).
     implementation(libs.androidx.paging.runtime)
     implementation(libs.androidx.paging.compose)
@@ -365,6 +371,7 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.hilt.android.testing)
     kspAndroidTest(libs.hilt.compiler)
 

@@ -2,6 +2,7 @@ package et.alpha.mezgeb.capture
 
 import android.content.Context
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import dagger.hilt.android.qualifiers.ApplicationContext
 import et.alpha.mezgeb.data.demo.DemoModeStore
 import et.alpha.mezgeb.data.local.MezgebDatabase
@@ -49,6 +50,7 @@ class LiveCapture @Inject constructor(
     private val clock: Clock,
     private val json: Json,
     @param:ApplicationScope private val scope: CoroutineScope,
+    private val openHelpers: SupportSQLiteOpenHelper.Factory,
 ) : MessageSink {
 
     private val opening = Mutex()
@@ -75,6 +77,7 @@ class LiveCapture @Inject constructor(
 
     private suspend fun buildRealLedger(): CaptureCoordinator {
         val db = Room.databaseBuilder(context, MezgebDatabase::class.java, MezgebDatabase.NAME)
+            .openHelperFactory(openHelpers)
             .addMigrations(*Migrations.ALL)
             .build()
         // The demo may be the first thing a new install ever showed, and then this file
