@@ -89,7 +89,7 @@ UI layer, via `MoneyFormatter`.
 | `CreditEntry` | Money a customer owes (`CREDIT_GIVEN`) or has repaid (`REPAYMENT`) |
 | `ReconciliationSession` | A closed period comparing expected against captured totals |
 
-Rows are soft-deleted; a shop's ledger never loses history. Schema is at **v4**, with
+Rows are soft-deleted; a shop's ledger never loses history. Schema is at **v6**, with
 hand-written migrations and no `fallbackToDestructiveMigration` anywhere — a missing
 migration must fail loudly in development rather than quietly wipe a ledger in the field.
 Migrations are tested by rebuilding the old database from the *committed schema JSON*
@@ -174,6 +174,25 @@ tested.
 
 ## 8. Security
 
+- **The ledger is encrypted at rest** (`data/local/vault/`). `LedgerVault` is Room's open
+  helper: Room still asks for `mezgeb.db`, and the file it gets is `mezgeb-ledger.db`,
+  SQLCipher with AES-256 per page. The key is 32 random bytes, wrapped with an AES-GCM key
+  that never leaves the Keystore, and kept in its own file in `noBackupFilesDir`. It is
+  not tied to the screen lock: payments are captured while the phone is in a pocket, and
+  a key tied to the lock is destroyed when the owner changes it.
+- **An older, plain ledger is moved across once**, at the first read or write. The order
+  makes it safe to lose power at any point: store the key and read it back, write an
+  encrypted copy under a temporary name, open the copy and compare every table's row
+  count, the schema and its version, rename it into place, and only then delete the plain
+  file. A failure before the rename leaves the shop on the plain file until the next
+  start tries again. An app that cannot encrypt is worse than one that can; an app that
+  will not open is worse than both.
+- **A lost key deletes nothing.** The unreadable ledger is set aside as
+  `.unreadable-<time>`, an empty one is started, and a dialog says so. The way back is a
+  backup. A Keystore that is only busy is not a lost key: that fails, and is tried again.
+- Any code that opens `MezgebDatabase.NAME` must use the injected
+  `SupportSQLiteOpenHelper.Factory`, or it opens an empty plain file. The demo's example
+  shop has a file of its own and stays plain.
 - PIN stored as a PBKDF2 hash in Keystore-backed `EncryptedSharedPreferences`, never in
   cleartext. Two iteration counts on purpose: 210,000 for a backup that runs once, 60,000
   for an unlock that runs forty times a day, because a slow lock screen is one people

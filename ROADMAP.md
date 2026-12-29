@@ -50,16 +50,11 @@ After "Make Mezgeb sellable". Small features that make the app something a shop 
 
 ### Later
 
-Encryption at rest (R10, decision log A1) · corpus growth as real samples arrive (R11) ·
+Corpus growth as real samples arrive (R11) ·
 rule packs exported and imported as a file · the SMS parser
 as a library other apps can embed.
 
 ## Open
-
-### R10 · P1 · L: Encrypt the database at rest
-**Blocked: see the decision log A1.** This needs a new native dependency
-(SQLCipher), a one-time migration of the plaintext database, and a decision on
-deleting the plaintext file afterwards.
 
 ### R11 · P2 · M: Corpus coverage (Amharic templates, a 4th sender)
 **Blocked: see the decision log A2.** This needs real anonymized samples from a
@@ -67,6 +62,10 @@ phone, which a cloud run cannot collect.
 
 ## Done
 
+- 2026-12-29 · R10: the ledger is encrypted on the phone (SQLCipher, key wrapped by the
+  Android Keystore). An older plain ledger is moved across once and deleted only after the
+  copy was checked. Tests on the JVM for a power cut after every step, and 7 on an
+  emulator (#98).
 - 2026-12-28 · R12: `android.disallowKotlinSourceSets=false` is gone; KSP registers its generated
   sources the new way and the build no longer needs the opt-out.
 - 2026-12-28 · Payments an older build recorded twice from one message are flagged once

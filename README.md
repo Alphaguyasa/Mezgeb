@@ -147,9 +147,9 @@ place for it to be wrong.
 Navigation Compose · Room + KSP · Hilt · WorkManager · DataStore ·
 kotlinx.serialization · MVVM with unidirectional data flow
 
-**Testing** — 375 unit tests on `play`, 382 on `direct`, 83 on `:parser`. DAOs tested
-against in-memory Room, ViewModels with Turbine, migrations against the committed schema
-JSON rather than hand-copied DDL. Coverage is 36.1% instruction / 46.1% line, reported
+**Testing** — 745 unit tests on `play`, 754 on `direct`, 105 on `:parser`, and 7 on an
+emulator for the encrypted ledger. DAOs tested against in-memory Room, ViewModels with
+Turbine, migrations against the committed schema JSON rather than hand-copied DDL. Coverage is 36.1% instruction / 46.1% line, reported
 rather than gated — `./gradlew :app:jacocoPlayDebugReport`. The Compose screen bodies are
 the bulk of what is uncovered, deliberately. See [NOTES.md](NOTES.md) for the three
 least-tested areas that *should* be covered, and why two of the others cannot be.
@@ -161,6 +161,12 @@ least-tested areas that *should* be covered, and why two of the others cannot be
   analytics SDK and no crash reporter; a stack trace is something you read off the screen.
 - Raw message bodies never leave the device and are never logged. Amount and sender may
   appear in debug output; the body may not.
+- The ledger is encrypted on the phone (SQLCipher, AES-256). Its key is random and wrapped
+  by the Android Keystore, so a copied database file cannot be read on another device. A
+  ledger from an older version is moved across at first use, and the old file is deleted
+  only after the encrypted copy has been checked. If a phone cannot do this, the ledger
+  stays in the plain file and the app tries again at the next start. Demo mode's example
+  shop is not encrypted.
 - Backups are AES-256-GCM with a PBKDF2-derived key. The passphrase is never stored.
 - The app lock holds a PIN behind PBKDF2 in a Keystore-backed `EncryptedSharedPreferences`.
 - **Corpus:** collected from the author's own device, filtered to financial and
