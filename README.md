@@ -149,7 +149,7 @@ kotlinx.serialization · MVVM with unidirectional data flow
 
 **Testing** — 745 unit tests on `play`, 754 on `direct`, 105 on `:parser`, and 7 on an
 emulator for the encrypted ledger. DAOs tested against in-memory Room, ViewModels with
-Turbine, migrations against the committed schema JSON rather than hand-copied DDL. Coverage is 36.1% instruction / 46.1% line, reported
+Turbine, migrations against the committed schema JSON rather than hand-copied DDL. Coverage is 68.7% instruction / 77.1% line, reported
 rather than gated — `./gradlew :app:jacocoPlayDebugReport`. The Compose screen bodies are
 the bulk of what is uncovered, deliberately. See [NOTES.md](NOTES.md) for the three
 least-tested areas that *should* be covered, and why two of the others cannot be.
@@ -226,7 +226,8 @@ and signs them when the repository has the secrets `ANDROID_KEYSTORE_BASE64`,
 APK that does not carry the release certificate, and it publishes nothing: the APKs are
 artifacts of the run.
 
-Release APK size is 3.07 MB for both flavors.
+Release APK size is 11.4 MB for both flavors. Most of it is SQLCipher, which is native code
+and is packed once for each processor type.
 
 ## License
 
