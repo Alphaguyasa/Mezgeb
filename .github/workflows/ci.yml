@@ -157,6 +157,23 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: ./gradlew :app:connectedPlayDebugAndroidTest --stacktrace
 
+      # A run that finds no tests is green too, so what ran is counted against the source.
+      - name: Every device test ran
+        run: |
+          python3 - <<'PY'
+          import glob, re, sys
+          import xml.etree.ElementTree as ET
+          written = sum(len(re.findall(r"^\s*@Test\b", open(f).read(), re.M))
+                        for f in glob.glob("app/src/androidTest/**/*.kt", recursive=True))
+          cases = [c for f in glob.glob("app/build/outputs/androidTest-results/**/*.xml", recursive=True)
+                   for c in ET.parse(f).getroot().iter("testcase")]
+          passed = [c for c in cases if not len(c)]
+          for c in cases:
+              print("ran" if not len(c) else "NOT PASSED", c.get("name"), c.get("time"))
+          print(f"{len(passed)} of {written} device tests passed")
+          sys.exit(0 if written and len(passed) == written else 1)
+          PY
+
       - name: Upload device test reports
         if: failure()
         uses: actions/upload-artifact@v7
