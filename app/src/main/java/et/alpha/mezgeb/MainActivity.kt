@@ -15,6 +15,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import et.alpha.mezgeb.data.demo.DemoModeStore
+import et.alpha.mezgeb.data.local.vault.LedgerVault
 import et.alpha.mezgeb.data.settings.LanguagePreference
 import et.alpha.mezgeb.designsystem.MezgebTheme
 import et.alpha.mezgeb.designsystem.component.LocalDemoMode
@@ -22,6 +23,7 @@ import et.alpha.mezgeb.domain.lock.AppLockState
 import et.alpha.mezgeb.navigation.LaunchRequest
 import et.alpha.mezgeb.navigation.MezgebDestination
 import et.alpha.mezgeb.navigation.MezgebNavHost
+import et.alpha.mezgeb.ui.common.UnreadableLedgerDialog
 import et.alpha.mezgeb.ui.lock.LockRoute
 import javax.inject.Inject
 
@@ -41,6 +43,8 @@ class MainActivity : FragmentActivity() {
     @Inject lateinit var lockState: AppLockState
 
     @Inject lateinit var demoMode: DemoModeStore
+
+    @Inject lateinit var vault: LedgerVault
 
     /**
      * A screen asked for by the launching intent (the reconcile reminder), waiting to
@@ -85,6 +89,7 @@ class MainActivity : FragmentActivity() {
             MezgebTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 val isLocked by lockState.isLocked.collectAsStateWithLifecycle()
+                val ledgerUnreadable by vault.unreadable.collectAsStateWithLifecycle()
 
                 // Read once, here. The flag cannot change while the process lives —
                 // switching demo mode restarts the app precisely because the database
@@ -100,12 +105,16 @@ class MainActivity : FragmentActivity() {
                         // DataStore read. Showing Today first and swapping it for
                         // onboarding would be a visible flicker on exactly the launch
                         // that matters most.
-                        state.isResolved ->
+                        state.isResolved -> {
                             MezgebNavHost(
                                 startDestination = state.startDestination,
                                 launchRequest = launchRequest,
                                 onLaunchRequestHandled = { launchRequest = null },
                             )
+                            if (ledgerUnreadable) {
+                                UnreadableLedgerDialog(onDismiss = vault::acknowledgeUnreadable)
+                            }
+                        }
                     }
                 }
             }

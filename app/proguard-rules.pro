@@ -53,6 +53,12 @@
     <fields>;
 }
 
+# --- SQLCipher ----------------------------------------------------------------------
+#
+# Its native library finds these classes and their fields by name. Renamed or removed,
+# the ledger would not open in a release build and nowhere else.
+-keep class net.zetetic.database.** { *; }
+
 # --- The capture services -----------------------------------------------------------
 #
 # Both are declared in the manifest, so AGP keeps and un-renames them automatically.

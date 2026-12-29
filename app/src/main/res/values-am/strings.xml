@@ -482,6 +482,9 @@
     <string name="today_backup_reminder_body_stale">የመጨረሻው ምትኬዎ ከ30 ቀን በላይ ሆኖታል። ስልኩ ከጠፋ ወይም ከተሰበረ ከዚያ ወዲህ የተመዘገበው ሁሉ አብሮ ይጠፋል።</string>
     <string name="today_backup_reminder_action">አሁን ምትኬ አስቀምጥ</string>
     <string name="today_backup_reminder_dismiss">አሁን አይደለም</string>
+    <string name="ledger_unreadable_title">መዝገቡ ሊከፈት አልቻለም</string>
+    <string name="ledger_unreadable_body">በዚህ ስልክ ያለውን መዝገብ የሚጠብቀው ቁልፍ ጠፍቷል፣ ወይም ፋይሉ ተበላሽቷል። አዲስ ባዶ መዝገብ ተጀምሯል። ምንም አልተሰረዘም፤ የቀድሞው ፋይል አሁንም ስልኩ ላይ አለ። ምትኬ ካለዎት በቅንብሮች ውስጥ «ከምትኬ መልስ» የሚለውን ይጠቀሙ።</string>
+    <string name="ledger_unreadable_dismiss">እሺ</string>
     <string name="today_failures_title">አንድ ነገር ማስቀመጥ አልተቻለም</string>
     <plurals name="today_failures_body">
         <item quantity="one">ይህ %1$d ጊዜ ተከስቷል፤ የመጨረሻው %2$s ላይ ነበር። ብዙውን ጊዜ የስልኩ ማከማቻ ሲሞላ ይከሰታል፤ ስለዚህ ቦታ ያስለቅቁ። በዚያ ጊዜ የደረሰ ክፍያ ከመዝገቡ ሊጎድል ይችላል፤ የቴሌብር እና የባንክ መልእክቶችዎን ከመዝገቡ ጋር ያወዳድሩ።</item>

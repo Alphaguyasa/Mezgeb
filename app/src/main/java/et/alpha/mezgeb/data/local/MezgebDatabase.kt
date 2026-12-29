@@ -21,7 +21,10 @@ import et.alpha.mezgeb.data.local.entity.ReconciliationSessionEntity
 import et.alpha.mezgeb.data.local.entity.TransactionEntity
 
 /**
- * The shop's ledger. One database, `mezgeb.db`, entirely on device.
+ * The shop's ledger. One database, entirely on device.
+ *
+ * Room knows it as [NAME]. On disk it is encrypted, under another name; see
+ * [et.alpha.mezgeb.data.local.vault.LedgerVault].
  *
  * `exportSchema` is on and the generated JSON is committed under `app/schemas/`, so
  * that every future migration can be diffed against the schema it migrates from.

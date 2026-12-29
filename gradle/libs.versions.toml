@@ -18,6 +18,11 @@ paging = "3.5.0"
 room = "2.8.5"
 workManager = "2.12.0"
 datastore = "1.2.1"
+# The version SQLCipher asks for. Room 2.8 brings an older one of the same line.
+sqlite = "2.7.0"
+# Encrypts the ledger file. Newer versions keep reading what older ones wrote; still, read
+# the release notes before a new major, because that file is the shop's only copy.
+sqlcipher = "4.22.0"
 
 # --- DI ---
 hilt = "2.61"
@@ -79,6 +84,10 @@ androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = 
 androidx-room-paging = { group = "androidx.room", name = "room-paging", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 androidx-room-testing = { group = "androidx.room", name = "room-testing", version.ref = "room" }
+
+androidx-sqlite = { group = "androidx.sqlite", name = "sqlite", version.ref = "sqlite" }
+androidx-sqlite-framework = { group = "androidx.sqlite", name = "sqlite-framework", version.ref = "sqlite" }
+sqlcipher-android = { group = "net.zetetic", name = "sqlcipher-android", version.ref = "sqlcipher" }
 
 # --- WorkManager & DataStore ---
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workManager" }
