@@ -229,15 +229,15 @@ class ReportsViewModel @Inject constructor(
         zone = zone,
     )
 
-    private suspend fun creditCsv(): String {
-        val balances = customers.observeCustomersWithBalance().first()
-        val entries = balances.flatMap { customers.observeEntries(it.customer.id).first() }
-        return CsvExporter.creditBook(
-            entries = entries.sortedBy { it.occurredAt },
-            customers = balances.associate { it.customer.id to it.customer },
-            zone = zone,
-        )
-    }
+    /**
+     * The whole book, archived customers too. Archiving promises that everything recorded
+     * is kept, and with the customer off the list this file is where it can be read.
+     */
+    private suspend fun creditCsv(): String = CsvExporter.creditBook(
+        entries = customers.allEntries(),
+        customers = customers.allCustomers().associateBy { it.id },
+        zone = zone,
+    )
 
     /**
      * Every closed period, oldest first, whatever period the screen is showing. An

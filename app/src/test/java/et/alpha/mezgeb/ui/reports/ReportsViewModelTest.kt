@@ -200,6 +200,12 @@ class ReportsViewModelTest : DatabaseTest() {
         db.creditEntryDao().insert(
             creditEntry("e1", "c1", CreditKind.CREDIT_GIVEN, 50_000, occurredAt = now - DAY),
         )
+        // Archiving promises that everything recorded is kept: the file is where it shows.
+        db.customerDao().insert(customer("c2", name = "Chaltu"))
+        db.creditEntryDao().insert(
+            creditEntry("e2", "c2", CreditKind.REPAYMENT, 20_000, occurredAt = now - 2 * DAY),
+        )
+        db.customerDao().setArchived("c2", true)
         val viewModel = viewModel()
         val output = ByteArrayOutputStream()
 
@@ -218,6 +224,8 @@ class ReportsViewModelTest : DatabaseTest() {
         val csv = output.toString(Charsets.UTF_8)
         assertTrue(csv.contains("Abebe"))
         assertTrue(csv.contains("CREDIT_GIVEN"))
+        assertTrue("an archived customer's entries are in the book", csv.contains("Chaltu"))
+        assertTrue("oldest first", csv.indexOf("Chaltu") < csv.indexOf("Abebe"))
     }
 
     @Test
