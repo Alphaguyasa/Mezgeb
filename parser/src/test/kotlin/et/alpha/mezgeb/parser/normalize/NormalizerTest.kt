@@ -228,6 +228,24 @@ class DateNormalizerTest {
     fun `parses a date with no time as midnight EAT`() {
         assertEquals(epochOf("2026-07-30T00:00:00+03:00"), DateNormalizer.parse("2026-07-30"))
     }
+
+    @Test
+    fun `a message that names only the day it arrived is dated by its arrival`() {
+        // 00:30 EAT, still the day before in UTC.
+        for (time in listOf("2026-07-30T14:05:00+03:00", "2026-07-30T00:30:00+03:00")) {
+            val receivedAt = epochOf(time)
+            assertEquals(receivedAt, DateNormalizer.toEpochMillis("30/07/2026", receivedAt))
+        }
+    }
+
+    @Test
+    fun `a message about an earlier day keeps that day`() {
+        val receivedAt = epochOf("2026-07-31T08:00:00+03:00")
+        assertEquals(
+            epochOf("2026-07-30T00:00:00+03:00"),
+            DateNormalizer.toEpochMillis("30/07/2026", receivedAt),
+        )
+    }
 }
 
 class DirectionResolverTest {
