@@ -295,6 +295,9 @@ class SettingsViewModel @Inject constructor(
      * Writes the backup to the file the picker returned, with the passphrase held by
      * [holdBackupPassphrase].
      *
+     * @param isFileEmpty whether the picked file is known to hold nothing. Without a
+     *   passphrase only such a file is removed: some pickers let the user choose an
+     *   existing file to replace, and that may be their last good backup.
      * @param deleteFile removes the file the picker just created. Used when there is no
      *   passphrase to write it with, and when a write that had opened the file fails:
      *   an empty or half-written file left behind would look like a backup that is not
@@ -302,13 +305,18 @@ class SettingsViewModel @Inject constructor(
      *   pickers let the user choose an existing file to replace, and that file is still
      *   whole until it is opened for writing.
      */
-    fun writeBackup(uri: String, openStream: () -> OutputStream?, deleteFile: () -> Unit) {
+    fun writeBackup(
+        uri: String,
+        openStream: () -> OutputStream?,
+        isFileEmpty: () -> Boolean,
+        deleteFile: () -> Unit,
+    ) {
         val passphrase = heldPassphrase
         heldPassphrase = null
 
         if (passphrase == null || passphrase.size < BackupCrypto.MIN_PASSPHRASE_LENGTH) {
             passphrase?.fill(Char.MIN_VALUE)
-            runCatching(deleteFile)
+            runCatching { if (isFileEmpty()) deleteFile() }
             _state.update {
                 it.copy(isBusy = false, dialog = null, message = SettingsMessage.BackupPassphraseLost)
             }

@@ -317,10 +317,11 @@ class SettingsViewModelTest {
     private fun SettingsViewModel.backUp(
         passphrase: String? = "correct horse",
         onDelete: () -> Unit = {},
+        isFileEmpty: () -> Boolean = { true },
         openStream: () -> OutputStream? = { ByteArrayOutputStream() },
     ) {
         if (passphrase != null) holdBackupPassphrase(passphrase)
-        writeBackup("content://backup", openStream, onDelete)
+        writeBackup("content://backup", openStream, isFileEmpty, onDelete)
     }
 
     @Test
@@ -475,12 +476,23 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `with no passphrase, an existing file chosen to be replaced is left alone`() = runTest {
+        var deleted = 0
+        val viewModel = viewModel()
+
+        viewModel.backUp(passphrase = null, onDelete = { deleted++ }, isFileEmpty = { false })
+
+        assertEquals(SettingsMessage.BackupPassphraseLost, viewModel.state.value.message)
+        assertEquals(0, deleted)
+    }
+
+    @Test
     fun `a passphrase is used once, so a second file gets the refusal`() = runTest {
         var deleted = 0
         val viewModel = viewModel()
         viewModel.backUp()
 
-        viewModel.writeBackup("content://second", { ByteArrayOutputStream() }, { deleted++ })
+        viewModel.writeBackup("content://second", { ByteArrayOutputStream() }, { true }, { deleted++ })
 
         assertEquals(SettingsMessage.BackupPassphraseLost, viewModel.state.value.message)
         assertEquals(1, deleted)
@@ -493,7 +505,7 @@ class SettingsViewModelTest {
         viewModel.holdBackupPassphrase("correct horse")
         viewModel.backupFileCancelled()
 
-        viewModel.writeBackup("content://backup", { ByteArrayOutputStream() }, {})
+        viewModel.writeBackup("content://backup", { ByteArrayOutputStream() }, { true }, {})
 
         assertEquals(SettingsMessage.BackupPassphraseLost, viewModel.state.value.message)
         coVerify(exactly = 0) { backups.writeBackup(any(), any()) }
