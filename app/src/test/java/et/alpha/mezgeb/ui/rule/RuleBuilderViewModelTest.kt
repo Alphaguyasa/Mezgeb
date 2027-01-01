@@ -191,6 +191,33 @@ class RuleBuilderViewModelTest : DatabaseTest() {
     }
 
     @Test
+    fun `a phone too full for the payments keeps the rule and the waiting messages`() = runTest {
+        seedQueue()
+        db.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER full_phone BEFORE INSERT ON transactions " +
+                "BEGIN SELECT RAISE(ABORT, 'full'); END",
+        )
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            val loaded = awaitItemWhere { it.messages.isNotEmpty() }
+            viewModel.onEvent(RuleBuilderEvent.TagSpan(SemanticField.AMOUNT, amountRange(loaded)))
+            awaitItemWhere { it.preview != null }
+
+            viewModel.onEvent(RuleBuilderEvent.SaveRule)
+
+            val saved = awaitItemWhere { it.savedRuleResolved != null }
+            assertEquals(0, saved.savedRuleResolved)
+            assertFalse(saved.isSaving)
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertEquals(1, rules.getEnabledParserRules().size)
+        assertEquals(3, transactions.getByParseState(ParseState.UNMATCHED).size)
+        assertTrue("the rest is tried again in the background", reprocessor.started)
+    }
+
+    @Test
     fun `recording one message by hand does not save a rule`() = runTest {
         seedQueue()
         val viewModel = viewModel()
