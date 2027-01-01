@@ -1,6 +1,5 @@
 package et.alpha.mezgeb.ui.customers
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,12 +32,16 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -252,6 +255,9 @@ fun CreditEntryScreen(
  *
  * Each row states why it is being offered — same amount, same phone — because a
  * ranked list with no stated reason is one people either trust blindly or ignore.
+ *
+ * Only the best few are shown at first. The save button is below this list, and a shop
+ * that takes two hundred payments a week had to scroll past all of them to reach it.
  */
 @Composable
 private fun MatchList(
@@ -260,6 +266,8 @@ private fun MatchList(
     onPick: (String) -> Unit,
 ) {
     val spacing = MezgebTheme.spacing
+    var limit by rememberSaveable { mutableIntStateOf(MATCHES_AT_FIRST) }
+    val visible = visibleMatches(matches, linkedTransactionId, limit)
     Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
         Text(
             text = stringResource(R.string.credit_match_heading),
@@ -274,7 +282,7 @@ private fun MatchList(
             return@Column
         }
 
-        matches.forEach { match ->
+        visible.forEach { match ->
             val isLinked = match.transaction.id == linkedTransactionId
             Card(
                 onClick = { onPick(match.transaction.id) },
@@ -285,17 +293,17 @@ private fun MatchList(
                         MaterialTheme.colorScheme.surfaceVariant
                     },
                 ),
-                modifier = Modifier.fillMaxWidth(),
+                // The whole row is one control, read out with whether it is the one picked.
+                modifier = Modifier.fillMaxWidth().semantics { selected = isLinked },
             ) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable { onPick(match.transaction.id) }
                         .padding(spacing.md),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                 ) {
-                    RadioButton(selected = isLinked, onClick = { onPick(match.transaction.id) })
+                    RadioButton(selected = isLinked, onClick = null)
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = MoneyFormatter.format(match.transaction.amountMinor),
@@ -326,8 +334,32 @@ private fun MatchList(
                 }
             }
         }
+
+        if (visible.size < matches.size) {
+            TextButton(
+                onClick = { limit += MATCHES_PER_STEP },
+                modifier = Modifier.heightIn(min = spacing.touchTarget),
+            ) {
+                Text(stringResource(R.string.credit_match_more))
+            }
+        }
     }
 }
+
+/**
+ * The first [limit] of [matches], and the picked one wherever it ranks: changing the
+ * amount after picking moves it down, and a link must never be saved out of sight.
+ */
+internal fun visibleMatches(
+    matches: List<RepaymentMatch>,
+    linkedTransactionId: String?,
+    limit: Int,
+): List<RepaymentMatch> = matches.filterIndexed { index, match ->
+    index < limit || match.transaction.id == linkedTransactionId
+}
+
+internal const val MATCHES_AT_FIRST = 5
+private const val MATCHES_PER_STEP = 20
 
 @Preview(name = "Record repayment", showBackground = true, heightDp = 900)
 @Composable
