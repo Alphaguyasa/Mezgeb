@@ -27,18 +27,27 @@ class BackupRepository @Inject constructor(
     private val json: Json,
 ) {
 
+    /**
+     * Every table is read in one transaction, so the file is the ledger at one moment.
+     * Read one after another, a payment captured in between put a transaction in the
+     * file without the message it points to, and the foreign keys then refused the whole
+     * backup: on the day it was needed, and not before. Encrypting and writing come
+     * after, so capture waits only for the reading.
+     */
     suspend fun writeBackup(passphrase: CharArray, output: OutputStream) {
-        val payload = BackupPayload(
-            rawMessages = database.rawMessageDao().getAll(),
-            // Deleted rows too. The ledger hides them, but dedup still needs them.
-            transactions = database.transactionDao().getAllIncludingDeleted(),
-            customers = database.customerDao().getAll(),
-            creditEntries = database.creditEntryDao().getAll(),
-            categories = database.categoryDao().getAll(),
-            categoryRules = database.categoryRuleDao().getAll(),
-            parserRules = database.parserRuleDao().getAll(),
-            reconciliationSessions = database.reconciliationSessionDao().getAll(),
-        )
+        val payload = database.withTransaction {
+            BackupPayload(
+                rawMessages = database.rawMessageDao().getAll(),
+                // Deleted rows too. The ledger hides them, but dedup still needs them.
+                transactions = database.transactionDao().getAllIncludingDeleted(),
+                customers = database.customerDao().getAll(),
+                creditEntries = database.creditEntryDao().getAll(),
+                categories = database.categoryDao().getAll(),
+                categoryRules = database.categoryRuleDao().getAll(),
+                parserRules = database.parserRuleDao().getAll(),
+                reconciliationSessions = database.reconciliationSessionDao().getAll(),
+            )
+        }
 
         BackupCrypto.write(
             json = json.encodeToString(payload),
