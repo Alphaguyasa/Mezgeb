@@ -1,5 +1,6 @@
 package et.alpha.mezgeb.ui.rule
 
+import android.database.SQLException
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -247,13 +248,21 @@ class RuleBuilderViewModel @Inject constructor(
 
             // The rule is data, so it applies to what is already waiting. Doing this
             // is the difference between teaching one message and clearing a backlog.
-            val summary = coordinator.reparseUnmatched()
+            //
+            // A full phone can take the small rule and then refuse the payments, which
+            // closed the app here. The rule is saved; the messages stay in the queue,
+            // and the run below says on the review screen that it could not finish.
+            val recorded = try {
+                coordinator.reparseUnmatched().recorded
+            } catch (_: SQLException) {
+                0
+            }
             // Anything left over — thousands of messages after an inbox import — runs
             // on in the background where the user does not have to wait for it.
             reprocessor.start()
 
             _state.update {
-                it.copy(isSaving = false, savedRuleResolved = summary.recorded)
+                it.copy(isSaving = false, savedRuleResolved = recorded)
             }
         }
     }
