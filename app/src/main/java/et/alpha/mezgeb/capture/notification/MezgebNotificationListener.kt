@@ -1,14 +1,11 @@
 package et.alpha.mezgeb.capture.notification
 
-import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import dagger.hilt.android.AndroidEntryPoint
-import et.alpha.mezgeb.capture.CapturedMessage
 import et.alpha.mezgeb.capture.MessageSink
 import et.alpha.mezgeb.data.settings.SettingsRepository
 import et.alpha.mezgeb.di.ApplicationScope
-import et.alpha.mezgeb.domain.model.CaptureSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -24,7 +21,7 @@ import javax.inject.Inject
  *
  * The callback contract is the important part of this class. `onNotificationPosted`
  * runs on the main thread of a system-bound service: it decides cheaply whether the
- * notification is interesting, copies the two strings it needs out of the extras,
+ * notification is interesting, copies the strings it needs out of the extras,
  * and hands off. Nothing is parsed and no database is touched before it returns.
  */
 @AndroidEntryPoint
@@ -50,6 +47,12 @@ class MezgebNotificationListener : NotificationListenerService() {
         super.onListenerConnected()
         filters.refresh()
         scope.launch { settings.recordAccessLost(null) }
+        // Payments that arrived while nothing was listening (the phone was restarting,
+        // or its battery manager had stopped this service) are not posted again, but
+        // their notifications are usually still there. Those already recorded are
+        // refused by the funnel, so reading all of them again is safe. The system can
+        // take the connection back at any moment, and then there is nothing to read.
+        runCatching { activeNotifications }.getOrNull()?.forEach(::onNotificationPosted)
     }
 
     override fun onListenerDisconnected() {
@@ -64,29 +67,9 @@ class MezgebNotificationListener : NotificationListenerService() {
         val notification = sbn?.notification ?: return
         if (!filters.current().allows(sbn.packageName)) return
 
-        // "3 new messages" summaries carry no body worth parsing, and the individual
-        // notifications they group are posted separately anyway.
-        if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
-
-        val extras = notification.extras ?: return
-        val sender = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()
-        // BigTextStyle is the common case for anything longer than a line, and a bank
-        // message always is. EXTRA_TEXT holds the collapsed, ellipsised version — using
-        // it would silently truncate the fields at the end of the message, which for
-        // CBE is the balance and the transaction reference.
-        val body = (
-            extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-                ?: extras.getCharSequence(Notification.EXTRA_TEXT)
-            )?.toString()?.trim()
-
-        if (sender.isNullOrEmpty() || body.isNullOrEmpty()) return
-
-        val message = CapturedMessage(
-            sender = sender,
-            body = body,
-            receivedAt = sbn.postTime,
-            source = CaptureSource.NOTIFICATION,
-        )
-        scope.launch { ledger.capture(message) }
+        // Each on its own, so one that cannot be stored does not hold back the others.
+        NotificationMessages.of(notification, sbn.postTime).forEach { message ->
+            scope.launch { ledger.capture(message) }
+        }
     }
 }
