@@ -23,19 +23,24 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -151,10 +156,21 @@ fun CustomerDetailScreen(
 ) {
     val spacing = MezgebTheme.spacing
     val credit = state.credit
+    val snackbarHostState = remember { SnackbarHostState() }
+    val saveFailedText = stringResource(R.string.customers_save_failed)
+
+    // With the editor open the dialog says it itself: a snackbar would sit behind it.
+    LaunchedEffect(state.saveFailed, state.editor == null) {
+        if (state.saveFailed && state.editor == null) {
+            snackbarHostState.showSnackbar(saveFailedText)
+            onEvent(CustomerDetailEvent.ErrorShown)
+        }
+    }
 
     MezgebScaffold(
         title = credit?.customer?.name ?: stringResource(R.string.destination_customers),
         modifier = modifier,
+        snackbarHostState = snackbarHostState,
         navigationIcon = { BackButton(onBack) },
         actions = {
             if (credit != null && state.editor == null) {
@@ -368,6 +384,13 @@ fun CustomerDetailScreen(
                         ),
                         singleLine = true,
                     )
+                    if (state.saveFailed) {
+                        Text(
+                            text = saveFailedText,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
                 }
             },
             confirmButton = {

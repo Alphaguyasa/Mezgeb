@@ -21,6 +21,8 @@ import et.alpha.mezgeb.data.settings.SettingsRepository
 import et.alpha.mezgeb.domain.model.ParseState
 import et.alpha.mezgeb.navigation.LaunchRequest
 import et.alpha.mezgeb.navigation.MezgebDestination
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -200,6 +202,35 @@ class ClosingCheckWorkerTest : DatabaseTest() {
         assertEquals(Duration.ofHours(23), delayAt("2026-08-01T21:00:00Z"))
     }
 
+    @Test
+    fun `with a PIN set no amount leaves the locked app`() = runTest {
+        db.transactionDao().insert(transaction("t1", amountMinor = 300_000, occurredAt = earlyToday))
+        unreadToday(body = "you have received ETB 200.00")
+
+        worker(now = evening, hasPin = true).doWork()
+
+        assertNoAmount(single())
+    }
+
+    @Test
+    fun `the phone's own lock screen shows no amount either`() = runTest {
+        unreadToday(body = "you have received ETB 200.00")
+
+        worker(now = evening).doWork()
+
+        assertEquals(Notification.VISIBILITY_PRIVATE, single().visibility)
+        assertNoAmount(single().publicVersion)
+    }
+
+    private fun assertNoAmount(notification: Notification) {
+        assertEquals(
+            "Closing check: something to look at today",
+            notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString(),
+        )
+        assertNull(notification.extras.getCharSequence(Notification.EXTRA_TEXT))
+        assertNull(notification.extras.getCharSequence(Notification.EXTRA_BIG_TEXT))
+    }
+
     private suspend fun unreadToday(body: String = "you have received ETB 450.00") {
         db.rawMessageDao().insertAllIgnoringDuplicates(
             listOf(rawMessage("m1", body = body, parseState = ParseState.UNMATCHED, receivedAt = earlyToday)),
@@ -213,7 +244,7 @@ class ClosingCheckWorkerTest : DatabaseTest() {
 
     private fun single(): Notification = Shadows.shadowOf(manager()).allNotifications.single()
 
-    private fun worker(now: Long): ClosingCheckWorker =
+    private fun worker(now: Long, hasPin: Boolean = false): ClosingCheckWorker =
         TestListenableWorkerBuilder<ClosingCheckWorker>(context)
             .setWorkerFactory(
                 object : WorkerFactory() {
@@ -232,6 +263,7 @@ class ClosingCheckWorkerTest : DatabaseTest() {
                             },
                         ),
                         settings = settings,
+                        appLock = mockk { every { isLockEnabled() } returns hasPin },
                         clock = Clock.fixed(Instant.ofEpochMilli(now), ZoneOffset.UTC),
                         zone = zone,
                     )

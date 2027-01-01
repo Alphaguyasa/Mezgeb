@@ -1,5 +1,6 @@
 package et.alpha.mezgeb.ui.customers
 
+import android.database.sqlite.SQLiteFullException
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
@@ -19,6 +20,8 @@ import et.alpha.mezgeb.domain.credit.SuggestRepaymentMatchesUseCase
 import et.alpha.mezgeb.domain.model.CreditKind
 import et.alpha.mezgeb.domain.model.SessionStatus
 import et.alpha.mezgeb.util.IdGenerator
+import io.mockk.coEvery
+import io.mockk.spyk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -195,6 +198,33 @@ class CreditBookViewModelTest : DatabaseTest() {
         assertTrue(customers.observeCustomersWithBalance().first().isEmpty())
         // Deleting would have cascaded this away.
         assertEquals(1, customers.observeEntries("c1").first().size)
+    }
+
+    @Test
+    fun `a full phone refuses a change without closing the app`() = runTest {
+        seedCustomer("c1", "Abebe", givenMinor = 50_000)
+        val full = spyk(customers)
+        coEvery { full.updateCustomer(any()) } throws SQLiteFullException("database or disk is full")
+        coEvery { full.setArchived(any(), any()) } throws SQLiteFullException("database or disk is full")
+        val viewModel = detailViewModel("c1", repository = full)
+
+        viewModel.state.test {
+            awaitItemWhere { it.credit != null }
+            viewModel.onEvent(CustomerDetailEvent.StartEdit)
+            viewModel.onEvent(CustomerDetailEvent.EditorChanged(CustomerEditor("Abebe K.", "0911")))
+            viewModel.onEvent(CustomerDetailEvent.SaveEdit)
+
+            // What was typed is still there for another try.
+            assertEquals("Abebe K.", awaitItemWhere { it.saveFailed }.editor?.name)
+
+            viewModel.onEvent(CustomerDetailEvent.CancelEdit)
+            awaitItemWhere { !it.saveFailed }
+            viewModel.onEvent(CustomerDetailEvent.ConfirmArchive)
+            val refused = awaitItemWhere { it.saveFailed }
+            assertFalse(refused.isConfirmingArchive)
+            assertFalse(refused.isArchived)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test
@@ -656,8 +686,11 @@ class CreditBookViewModelTest : DatabaseTest() {
         clock = clock,
     )
 
-    private fun detailViewModel(customerId: String) = CustomerDetailViewModel(
-        customers = customers,
+    private fun detailViewModel(
+        customerId: String,
+        repository: CustomerRepository = customers,
+    ) = CustomerDetailViewModel(
+        customers = repository,
         balances = balances,
         settings = settingsHarness.repository,
         clock = clock,

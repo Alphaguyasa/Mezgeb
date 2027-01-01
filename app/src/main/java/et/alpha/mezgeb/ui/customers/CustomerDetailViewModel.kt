@@ -1,5 +1,6 @@
 package et.alpha.mezgeb.ui.customers
 
+import android.database.SQLException
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -32,6 +33,8 @@ data class CustomerDetailUiState(
     val isArchived: Boolean = false,
     val editor: CustomerEditor? = null,
     val notFound: Boolean = false,
+    /** The last change was refused (a full phone); what was typed is still there. */
+    val saveFailed: Boolean = false,
 ) {
     val canRemind: Boolean
         get() = credit?.owesMoney == true && !credit.customer.phone.isNullOrBlank()
@@ -63,6 +66,8 @@ sealed interface CustomerDetailEvent {
 
     /** Break a repayment's link to a captured payment. */
     data class UnlinkEntry(val entryId: String) : CustomerDetailEvent
+
+    data object ErrorShown : CustomerDetailEvent
 }
 
 /**
@@ -105,6 +110,7 @@ class CustomerDetailViewModel @Inject constructor(
             isArchived = balance?.customer?.isArchived == true,
             editor = localState.editor,
             notFound = balance == null,
+            saveFailed = localState.saveFailed,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -122,22 +128,38 @@ class CustomerDetailViewModel @Inject constructor(
             }
 
             is CustomerDetailEvent.EditorChanged -> local.update { it.copy(editor = event.editor) }
-            CustomerDetailEvent.CancelEdit -> local.update { it.copy(editor = null) }
+            CustomerDetailEvent.CancelEdit -> local.update { it.copy(editor = null, saveFailed = false) }
             CustomerDetailEvent.SaveEdit -> saveEdit()
 
             CustomerDetailEvent.RequestArchive -> local.update { it.copy(isConfirmingArchive = true) }
             CustomerDetailEvent.DismissArchive -> local.update { it.copy(isConfirmingArchive = false) }
 
-            CustomerDetailEvent.ConfirmArchive -> viewModelScope.launch {
+            CustomerDetailEvent.ConfirmArchive -> {
+                local.update { it.copy(isConfirmingArchive = false) }
                 // Archived, not deleted: deleting cascades the credit history away, and
                 // a settled customer is exactly who you need records for later.
-                customers.setArchived(customerId, true)
-                local.update { it.copy(isConfirmingArchive = false) }
+                write { customers.setArchived(customerId, true) }
             }
 
-            is CustomerDetailEvent.UnlinkEntry -> viewModelScope.launch {
+            is CustomerDetailEvent.UnlinkEntry -> write {
                 customers.linkRepaymentToTransaction(event.entryId, null)
             }
+
+            CustomerDetailEvent.ErrorShown -> local.update { it.copy(saveFailed = false) }
+        }
+    }
+
+    /** Runs one change. A phone with no room left refuses it, which used to close the app. */
+    private fun write(onSuccess: () -> Unit = {}, block: suspend () -> Unit) {
+        local.update { it.copy(saveFailed = false) }
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: SQLException) {
+                local.update { it.copy(saveFailed = true) }
+                return@launch
+            }
+            onSuccess()
         }
     }
 
@@ -211,20 +233,20 @@ class CustomerDetailViewModel @Inject constructor(
         val name = editor.name.trim()
         if (name.isEmpty()) return
 
-        viewModelScope.launch {
+        write(onSuccess = { local.update { it.copy(editor = null) } }) {
             customers.updateCustomer(
                 existing.copy(
                     name = name,
                     phone = editor.phone.trim().takeIf { it.isNotEmpty() },
                 ),
             )
-            local.update { it.copy(editor = null) }
         }
     }
 
     private data class LocalState(
         val isConfirmingArchive: Boolean = false,
         val editor: CustomerEditor? = null,
+        val saveFailed: Boolean = false,
     )
 
     private companion object {

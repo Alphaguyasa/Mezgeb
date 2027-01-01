@@ -187,7 +187,8 @@ class TodayViewModel @Inject constructor(
             }
 
             TodayEvent.BackupReminderDismissed -> viewModelScope.launch {
-                settings.dismissBackupReminder(clock.millis())
+                // Refused by a full phone, the reminder stays; see below.
+                runCatching { settings.dismissBackupReminder(clock.millis()) }
             }
 
             TodayEvent.BackgroundFailuresDismissed -> viewModelScope.launch {
