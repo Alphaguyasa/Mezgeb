@@ -1,5 +1,7 @@
 package et.alpha.mezgeb.ui.ledger
 
+import androidx.paging.PagingDataEvent
+import androidx.paging.PagingDataPresenter
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import et.alpha.mezgeb.capture.CaptureCoordinator
@@ -7,6 +9,7 @@ import et.alpha.mezgeb.capture.ParserProvider
 import et.alpha.mezgeb.data.local.DatabaseTest
 import et.alpha.mezgeb.data.local.category
 import et.alpha.mezgeb.data.local.rawMessage
+import et.alpha.mezgeb.data.local.transaction
 import et.alpha.mezgeb.data.repo.RuleRepository
 import et.alpha.mezgeb.data.repo.TransactionFilter
 import et.alpha.mezgeb.data.repo.TransactionRepository
@@ -22,10 +25,14 @@ import et.alpha.mezgeb.util.IdGenerator
 import et.alpha.mezgeb.util.MezgebDates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -221,6 +228,59 @@ class LedgerViewModelTest : DatabaseTest() {
             viewModel.onEvent(LedgerEvent.ReparseResultShown)
             assertNull(awaitItemWhere { it.lastReparse == null }.lastReparse)
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    /**
+     * The list on screen, when a payment is captured. The day's total is asked for again
+     * as well as the rows, and Paging throws when one page stream is collected twice, which
+     * closed the app on exactly the event it exists for.
+     */
+    @Test
+    fun `a payment captured while the ledger is open joins the list and the day's total`() =
+        runTest {
+            db.transactionDao().insert(transaction("t1", amountMinor = 45_000, occurredAt = now))
+            val screen = ListOnScreen()
+            backgroundScope.launch(Dispatchers.Main) {
+                viewModel.items.collectLatest { screen.collectFrom(it) }
+            }
+            screen.awaitWhere { it.rowIds() == listOf("t1") && it.dayTotal() == 45_000L }
+
+            db.transactionDao().insert(
+                transaction("t2", amountMinor = 5_000, occurredAt = now + 1_000),
+            )
+            screen.awaitWhere { it.rowIds() == listOf("t2", "t1") && it.dayTotal() == 50_000L }
+
+            // A category named while the list is open reaches the rows too.
+            db.categoryDao().insert(category("cat_sales", name = "Sales"))
+            db.transactionDao().setCategory("t1", "cat_sales", now)
+            screen.awaitWhere { items ->
+                items.filterIsInstance<LedgerItem.Row>().any { it.transaction.categoryName == "Sales" }
+            }
+        }
+
+    private fun List<LedgerItem>.rowIds(): List<String> =
+        filterIsInstance<LedgerItem.Row>().map { it.transaction.id }
+
+    private fun List<LedgerItem>.dayTotal(): Long? =
+        filterIsInstance<LedgerItem.Header>().singleOrNull()?.inMinor
+
+    /** What `collectAsLazyPagingItems` keeps, without a screen. */
+    private class ListOnScreen : PagingDataPresenter<LedgerItem>(Dispatchers.Main) {
+        override suspend fun presentPagingDataEvent(event: PagingDataEvent<LedgerItem>) = Unit
+
+        /** In real time: Room answers on its own threads, which virtual time cannot see. */
+        suspend fun awaitWhere(predicate: (List<LedgerItem>) -> Boolean) {
+            repeat(ATTEMPTS) {
+                if (predicate(snapshot().items)) return
+                withContext(Dispatchers.Default) { delay(POLL_MILLIS) }
+            }
+            error("the list never got there: ${snapshot().items}")
+        }
+
+        private companion object {
+            const val ATTEMPTS = 250
+            const val POLL_MILLIS = 20L
         }
     }
 

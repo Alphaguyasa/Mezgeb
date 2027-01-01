@@ -1,5 +1,6 @@
 package et.alpha.mezgeb.ui.reports
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,6 +17,7 @@ import et.alpha.mezgeb.domain.report.PdfExporter
 import et.alpha.mezgeb.domain.report.Report
 import et.alpha.mezgeb.domain.report.ReportPeriod
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,6 +61,9 @@ sealed interface ReportsEvent {
     data class PeriodChosen(val period: ReportPeriod) : ReportsEvent
     data class CustomRangeChosen(val from: Long, val to: Long) : ReportsEvent
     data object ExportShown : ReportsEvent
+
+    /** Works the figures out again, on every return to the screen. */
+    data object Refresh : ReportsEvent
     data object ErrorShown : ReportsEvent
 }
 
@@ -83,31 +88,48 @@ class ReportsViewModel @Inject constructor(
     private val clock: Clock,
     private val zone: ZoneId,
     @param:IoDispatcher private val io: CoroutineDispatcher,
+    private val saved: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(ReportsUiState())
+    private val _state = MutableStateFlow(
+        // The period outlives the process: the file picker is another app, and on a phone
+        // short of memory this one can be gone when it returns. An export would then
+        // quietly cover the last week instead of the month that was asked for.
+        ReportsUiState(
+            period = saved.get<String>(KEY_PERIOD)?.let(ReportPeriod::valueOf) ?: ReportPeriod.WEEK,
+            customRange = saved.get<LongArray>(KEY_RANGE)?.let { it.first()..it.last() },
+        ),
+    )
     val state: StateFlow<ReportsUiState> = _state.asStateFlow()
+
+    private var refreshJob: Job? = null
 
     init {
         viewModelScope.launch {
-            _state.update { it.copy(shopName = settings.shopName()) }
-            refresh()
+            val name = settings.shopName()
+            _state.update { it.copy(shopName = name) }
         }
+        refresh()
     }
 
     fun onEvent(event: ReportsEvent) {
         when (event) {
             is ReportsEvent.PeriodChosen -> {
                 _state.update { it.copy(period = event.period) }
-                viewModelScope.launch { refresh() }
+                saved[KEY_PERIOD] = event.period.name
+                refresh()
             }
 
             is ReportsEvent.CustomRangeChosen -> {
                 _state.update {
                     it.copy(period = ReportPeriod.CUSTOM, customRange = event.from..event.to)
                 }
-                viewModelScope.launch { refresh() }
+                saved[KEY_PERIOD] = ReportPeriod.CUSTOM.name
+                saved[KEY_RANGE] = longArrayOf(event.from, event.to)
+                refresh()
             }
+
+            ReportsEvent.Refresh -> refresh()
 
             ReportsEvent.ExportShown -> _state.update { it.copy(exported = null) }
             ReportsEvent.ErrorShown -> _state.update { it.copy(errorMessage = null) }
@@ -177,9 +199,10 @@ class ReportsViewModel @Inject constructor(
 
         when (kind) {
             ExportKind.SUMMARY_PDF -> {
-                val report = current.report ?: buildReport(bounds.first, bounds.last)
                 pdfExporter.write(
-                    report = report,
+                    // Worked out for the period chosen, like the CSV. The report on screen
+                    // may still be the previous period's, or older than the last payment.
+                    report = buildReport(bounds.first, bounds.last),
                     shopName = current.shopName?.takeIf { it.isNotBlank() } ?: DEFAULT_SHOP_NAME,
                     generatedAt = clock.millis(),
                     output = stream,
@@ -226,10 +249,17 @@ class ReportsViewModel @Inject constructor(
         zone = zone,
     )
 
-    private suspend fun refresh() {
-        val bounds = boundsFor(_state.value)
-        val report = buildReport(bounds.first, bounds.last)
-        _state.update { it.copy(isLoading = false, report = report) }
+    /**
+     * The newest request wins. Without the cancel, tapping "month" and then "day" showed the
+     * month's figures under "day" whenever the month took longer to add up.
+     */
+    private fun refresh() {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            val bounds = boundsFor(_state.value)
+            val report = buildReport(bounds.first, bounds.last)
+            _state.update { it.copy(isLoading = false, report = report) }
+        }
     }
 
     private fun boundsFor(state: ReportsUiState): LongRange =
@@ -238,5 +268,7 @@ class ReportsViewModel @Inject constructor(
     private companion object {
         /** Better than a blank line at the top of an exported page. */
         const val DEFAULT_SHOP_NAME = "Mezgeb"
+        const val KEY_PERIOD = "period"
+        const val KEY_RANGE = "customRange"
     }
 }
