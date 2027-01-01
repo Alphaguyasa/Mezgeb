@@ -21,6 +21,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import et.alpha.mezgeb.R
 import et.alpha.mezgeb.data.settings.SettingsRepository
+import et.alpha.mezgeb.domain.lock.AppLockRepository
 import et.alpha.mezgeb.navigation.LaunchRequest
 import et.alpha.mezgeb.util.MezgebDates
 import et.alpha.mezgeb.util.MoneyFormatter
@@ -74,6 +75,7 @@ class ClosingCheckWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val reconcile: ReconcilePeriodUseCase,
     private val settings: SettingsRepository,
+    private val appLock: AppLockRepository,
     private val clock: Clock,
     private val zone: ZoneId,
 ) : CoroutineWorker(context, params) {
@@ -122,21 +124,35 @@ class ClosingCheckWorker @AssistedInject constructor(
             },
         )
 
+        // What the phone's own lock screen may show, and all there is when Mezgeb has a
+        // PIN: an owner who locked the ledger did not mean its takings to be read from
+        // the notification shade. A PIN store that cannot be read counts as a PIN.
+        val withoutAmounts = note(context.getString(R.string.closing_check_title_items))
+        val isLocked = runCatching { appLock.isLockEnabled() }.getOrDefault(true)
+        if (isLocked) {
+            manager.notify(NOTIFICATION_ID, withoutAmounts.build())
+            return
+        }
+
         val (title, body) = texts(context, check)
         manager.notify(
             NOTIFICATION_ID,
-            NotificationCompat.Builder(context, CHANNEL_ID)
-                .setContentTitle(title)
+            note(title)
                 .setContentText(body)
                 // The body is two sentences; collapsed, it would end mid-amount.
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-                .setSmallIcon(R.drawable.ic_stat_mezgeb)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .setContentIntent(contentIntent())
-                .setAutoCancel(true)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(withoutAmounts.build())
                 .build(),
         )
     }
+
+    private fun note(title: String) = NotificationCompat.Builder(context, CHANNEL_ID)
+        .setContentTitle(title)
+        .setSmallIcon(R.drawable.ic_stat_mezgeb)
+        .setPriority(NotificationCompat.PRIORITY_LOW)
+        .setContentIntent(contentIntent())
+        .setAutoCancel(true)
 
     /** Immutable, for the reason given on [ReconcileReminderWorker]'s intent. */
     private fun contentIntent(): PendingIntent = PendingIntent.getActivity(

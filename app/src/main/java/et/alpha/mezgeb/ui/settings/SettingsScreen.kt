@@ -566,6 +566,7 @@ private fun messageText(message: SettingsMessage): String = when (message) {
     SettingsMessage.BackupPassphraseLost ->
         stringResource(R.string.settings_message_backup_passphrase_lost)
     SettingsMessage.DemoFailed -> stringResource(R.string.settings_demo_failed)
+    SettingsMessage.ShopNameNotSaved -> stringResource(R.string.customers_save_failed)
     SettingsMessage.RestoreBlockedInDemo -> stringResource(R.string.settings_restore_demo_blocked)
     is SettingsMessage.RestoreFailed -> stringResource(
         when (message.reason) {

@@ -25,6 +25,7 @@ import kotlinx.coroutines.withContext
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Clock
+import java.io.IOException
 import javax.inject.Inject
 
 /** Which dialog, if any, is in front of the settings list. */
@@ -74,6 +75,9 @@ sealed interface SettingsMessage {
      */
     data object BackupPassphraseLost : SettingsMessage
     data object DemoFailed : SettingsMessage
+
+    /** The shop name could not be stored: the phone has no room left. */
+    data object ShopNameNotSaved : SettingsMessage
 
     /**
      * A restore was asked for while demo mode is on. It would land in the demo file,
@@ -216,7 +220,13 @@ class SettingsViewModel @Inject constructor(
             // lagged a keystroke behind what was typed would be unusable.
             is SettingsEvent.ShopNameChanged -> {
                 _state.update { it.copy(shopName = event.name) }
-                viewModelScope.launch { settings.setShopName(event.name) }
+                viewModelScope.launch {
+                    try {
+                        settings.setShopName(event.name)
+                    } catch (e: IOException) {
+                        _state.update { it.copy(message = SettingsMessage.ShopNameNotSaved) }
+                    }
+                }
             }
         }
     }

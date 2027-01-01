@@ -105,10 +105,12 @@ class OnboardingViewModel @Inject constructor(
             OnboardingEvent.ImportPermissionRefused -> importPermissionRefused.value = true
             OnboardingEvent.ImportPermissionGranted -> importPermissionRefused.value = false
             OnboardingEvent.BatterySettingsOpened -> viewModelScope.launch {
-                settings.setBatteryHintShown(true)
+                runCatching { settings.setBatteryHintShown(true) }
             }
             OnboardingEvent.Finish -> viewModelScope.launch {
-                settings.setOnboardingCompleted(true)
+                // A full phone refuses this: the welcome screen then shows once more at
+                // the next launch, which is better than closing the app now.
+                runCatching { settings.setOnboardingCompleted(true) }
             }
         }
     }
