@@ -10,7 +10,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -210,16 +209,4 @@ private fun NavHostController.showTourStop(destination: MezgebDestination) {
 /** Both Today and the Ledger open the same detail screen; only the route knows how. */
 private fun NavHostController.navigateToTransaction(transactionId: String) {
     navigate(MezgebDestination.TransactionDetail(transactionId))
-}
-
-/**
- * Single-instance tab switching: pop back to the graph's start, keep each tab's own
- * state, and never stack duplicate copies of a tab.
- */
-private fun NavHostController.navigateToTopLevel(destination: TopLevelDestination) {
-    navigate(destination.route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
-    }
 }
