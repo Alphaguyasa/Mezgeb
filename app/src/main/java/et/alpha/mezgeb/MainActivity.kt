@@ -24,6 +24,7 @@ import et.alpha.mezgeb.navigation.LaunchRequest
 import et.alpha.mezgeb.navigation.MezgebDestination
 import et.alpha.mezgeb.navigation.MezgebNavHost
 import et.alpha.mezgeb.ui.common.UnreadableLedgerDialog
+import et.alpha.mezgeb.ui.lock.LockGate
 import et.alpha.mezgeb.ui.lock.LockRoute
 import javax.inject.Inject
 
@@ -67,9 +68,11 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Only on a fresh start: after a rotation or a process restore the activity
-        // still holds the old intent, and it has already been acted on.
-        if (savedInstanceState == null) launchRequest = LaunchRequest.destinationFor(intent)
+        // After a rotation or a process restore the activity still holds the old intent.
+        // It has been acted on already, unless it was still waiting behind the lock.
+        if (savedInstanceState?.getBoolean(STATE_LAUNCH_PENDING) != false) {
+            launchRequest = LaunchRequest.destinationFor(intent)
+        }
 
         // FLAG_SECURE for the whole window rather than per screen.
         //
@@ -95,17 +98,12 @@ class MainActivity : FragmentActivity() {
                 // switching demo mode restarts the app precisely because the database
                 // singleton is chosen from it at startup.
                 CompositionLocalProvider(LocalDemoMode provides demoMode.isEnabled()) {
-                    // The lock is drawn *instead of* the graph, not on top of it. A
-                    // ledger composed behind a lock screen is one that a transition, a
-                    // resize or a recents thumbnail can still show.
-                    when {
-                        isLocked -> LockRoute()
-
+                    LockGate(isLocked = isLocked, lock = { LockRoute() }) {
                         // Nothing is drawn until the start destination is known — one
                         // DataStore read. Showing Today first and swapping it for
                         // onboarding would be a visible flicker on exactly the launch
                         // that matters most.
-                        state.isResolved -> {
+                        if (state.isResolved) {
                             MezgebNavHost(
                                 startDestination = state.startDestination,
                                 launchRequest = launchRequest,
@@ -119,6 +117,11 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_LAUNCH_PENDING, launchRequest != null)
     }
 
     /** The app was already running when the reminder was tapped. */
@@ -142,5 +145,9 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         lockState.onForegrounded()
+    }
+
+    private companion object {
+        const val STATE_LAUNCH_PENDING = "launch_request_pending"
     }
 }

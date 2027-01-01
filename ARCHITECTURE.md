@@ -203,7 +203,8 @@ tested.
   Exponential backoff after five wrong guesses.
 - `FLAG_SECURE` set on the window. The lock is drawn *instead of* the navigation graph,
   not over it — a ledger composed behind a lock screen is one a transition, a resize or a
-  recents thumbnail can still show.
+  recents thumbnail can still show. Its state is kept in memory (`LockGate`), so the PIN
+  leads back to the screen and the dialog the app was on.
 - Backups are AES-256-GCM with a PBKDF2-derived key and a random salt. The header is
   deliberately plaintext: restore has to be able to say *why* it refused, and it cannot
   distinguish a wrong passphrase from a wrong file if it must decrypt before it can look.
