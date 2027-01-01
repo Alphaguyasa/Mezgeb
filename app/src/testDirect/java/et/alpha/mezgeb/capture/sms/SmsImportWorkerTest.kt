@@ -140,6 +140,45 @@ class SmsImportWorkerTest : DatabaseTest() {
     }
 
     @Test
+    fun `one message dated in the future does not stop later imports`() = runTest {
+        // The phone's clock was a year ahead when the first one came.
+        val ahead = row("CBE", "credited with ETB 450.00 today.", T0 + 365 * DAY)
+        worker(FakeInboxSource(ahead)).doWork()
+
+        val next = row("CBE", "credited with ETB 12.50 today.", T0 + 2 * DAY)
+        worker(FakeInboxSource(ahead, next), now = T0 + 3 * DAY).doWork()
+
+        assertEquals(2, transactions.listTransactions(TransactionFilter()).size)
+    }
+
+    @Test
+    fun `a cursor already stuck in the future is given up`() = runTest {
+        settings.setSmsImportSince(T0 + 365 * DAY, now = T0 + 366 * DAY)
+
+        worker(FakeInboxSource(row("CBE", "credited with ETB 12.50 today.", T0))).doWork()
+
+        assertEquals(1, transactions.listTransactions(TransactionFilter()).size)
+        assertEquals(T0, settings.observeSmsImportSince().first())
+    }
+
+    @Test
+    fun `after a restore the whole inbox is read again`() = runTest {
+        val source = FakeInboxSource(
+            row("CBE", "credited with ETB 450.00 today.", T0),
+            row("CBE", "credited with ETB 12.50 today.", T0 + 9_000),
+        )
+        worker(source).doWork()
+        // What a restore of a backup from before both payments does.
+        settings.restartSmsImport()
+        db.transactionDao().deleteAll()
+        db.rawMessageDao().deleteAll()
+
+        worker(source).doWork()
+
+        assertEquals(2, transactions.listTransactions(TransactionFilter()).size)
+    }
+
+    @Test
     fun `a blank row inside a full page does not end the import early`() = runTest {
         // 1,200 cursor rows, three pages of 500. Rows 10 and 700 have no body, as rows
         // from an old backup app do. Before R45 the first page came back with 499
@@ -184,7 +223,7 @@ class SmsImportWorkerTest : DatabaseTest() {
         assertTrue(transactions.listTransactions(TransactionFilter()).isEmpty())
     }
 
-    private fun worker(source: InboxSource): SmsImportWorker =
+    private fun worker(source: InboxSource, now: Long = T0 + DAY): SmsImportWorker =
         TestListenableWorkerBuilder<SmsImportWorker>(context)
             .setWorkerFactory(
                 object : WorkerFactory() {
@@ -198,7 +237,7 @@ class SmsImportWorkerTest : DatabaseTest() {
                         reader = source,
                         ledger = coordinator,
                         settings = settings,
-                        clock = Clock.fixed(Instant.ofEpochMilli(T0), ZoneOffset.UTC),
+                        clock = Clock.fixed(Instant.ofEpochMilli(now), ZoneOffset.UTC),
                     )
                 },
             )
@@ -231,6 +270,8 @@ class SmsImportWorkerTest : DatabaseTest() {
     }
 
     private companion object {
+        const val DAY = 24 * 60 * 60 * 1000L
+
         val TEST_RULES = listOf(
             ParserRule(
                 id = "cbe_credited",

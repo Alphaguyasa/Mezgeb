@@ -54,7 +54,7 @@ class SmsImportWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         if (!hasInboxPermission()) return Result.failure()
 
-        val since = settings.smsImportSince()
+        val since = settings.smsImportSince(clock.millis())
         val total = reader.count(since)
         notifyProgress(scanned = 0, total = total)
 
@@ -110,7 +110,7 @@ class SmsImportWorker @AssistedInject constructor(
         // Only after a clean pass. A run that dies halfway leaves the cursor where it
         // was, so the next attempt re-reads the same rows — which the dedup index
         // makes cheap and harmless, and which is far better than skipping a payment.
-        settings.setSmsImportSince(newestDate)
+        settings.setSmsImportSince(newestDate, clock.millis())
         settings.recordSmsImport(clock.millis())
 
         return Result.success(

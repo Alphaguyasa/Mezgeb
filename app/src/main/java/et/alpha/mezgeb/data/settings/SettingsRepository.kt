@@ -231,15 +231,32 @@ class SettingsRepository @Inject constructor(
      */
     fun observeSmsImportSince(): Flow<Long> = dataStore.data.map { it[SMS_IMPORT_SINCE] ?: 0L }
 
-    suspend fun smsImportSince(): Long = observeSmsImportSince().first()
+    /**
+     * Where the next import starts. A cursor later than [now] was taken from a message
+     * the phone dated wrongly, while its clock was ahead. Nothing would ever be newer, so
+     * every later import found an empty inbox; the inbox is read from the start instead,
+     * and the funnel refuses what it already has.
+     */
+    suspend fun smsImportSince(now: Long): Long =
+        observeSmsImportSince().first().takeIf { it <= now } ?: 0L
 
-    suspend fun setSmsImportSince(date: Long) {
+    suspend fun setSmsImportSince(date: Long, now: Long) {
         dataStore.edit { prefs ->
             // Never move the cursor backwards: a partial import that saw older rows
-            // must not make the next run re-read everything after them.
-            val current = prefs[SMS_IMPORT_SINCE] ?: 0L
-            if (date > current) prefs[SMS_IMPORT_SINCE] = date
+            // must not make the next run re-read everything after them. Except from a
+            // date that has not come yet, see [smsImportSince].
+            val current = prefs[SMS_IMPORT_SINCE]?.takeIf { it <= now } ?: 0L
+            prefs[SMS_IMPORT_SINCE] = maxOf(current, minOf(date, now))
         }
+    }
+
+    /**
+     * The next import reads the whole inbox again. Called before a backup is restored:
+     * the payments between that backup and today leave the ledger with the old rows, and
+     * an import that went on from its last message would never bring them back.
+     */
+    suspend fun restartSmsImport() {
+        dataStore.edit { it.remove(SMS_IMPORT_SINCE) }
     }
 
     fun observeLastSmsImportAt(): Flow<Long?> = dataStore.data.map { it[LAST_SMS_IMPORT_AT] }

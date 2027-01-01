@@ -7,10 +7,12 @@ import et.alpha.mezgeb.data.settings.LanguagePreference
 import et.alpha.mezgeb.data.settings.SettingsRepository
 import et.alpha.mezgeb.domain.backup.BackupRepository
 import et.alpha.mezgeb.domain.backup.RestoreFailure
+import et.alpha.mezgeb.domain.backup.RestoreSummary
 import et.alpha.mezgeb.domain.lock.AppLockRepository
 import et.alpha.mezgeb.domain.lock.AppLockState
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -419,6 +421,18 @@ class SettingsViewModelTest {
 
         assertEquals(SettingsMessage.BackupFailed, viewModel.state.value.message)
         assertFalse(viewModel.state.value.isBusy)
+    }
+
+    @Test
+    fun `a restore makes the next import start over, before the ledger is replaced`() = runTest {
+        coEvery { backups.restore(any(), any()) } returns Result.success(RestoreSummary(3, 6))
+
+        viewModel().restore("correct horse") { ByteArrayInputStream(ByteArray(0)) }
+
+        coVerifyOrder {
+            settings.restartSmsImport()
+            backups.restore(any(), any())
+        }
     }
 
     @Test
