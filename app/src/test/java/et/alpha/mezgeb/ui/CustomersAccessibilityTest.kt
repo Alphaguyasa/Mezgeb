@@ -6,9 +6,14 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import et.alpha.mezgeb.R
+import et.alpha.mezgeb.data.local.transaction
+import et.alpha.mezgeb.data.mapper.toDomain
 import et.alpha.mezgeb.domain.credit.CustomerCredit
+import et.alpha.mezgeb.domain.credit.RepaymentMatch
 import et.alpha.mezgeb.domain.model.CreditEntry
 import et.alpha.mezgeb.domain.model.CreditKind
 import et.alpha.mezgeb.domain.model.CreditStatementLine
@@ -19,6 +24,7 @@ import et.alpha.mezgeb.ui.customers.CustomerDetailScreen
 import et.alpha.mezgeb.ui.customers.CustomerDetailUiState
 import et.alpha.mezgeb.ui.customers.CustomersScreen
 import et.alpha.mezgeb.ui.customers.CustomersUiState
+import et.alpha.mezgeb.ui.customers.visibleMatches
 import et.alpha.mezgeb.util.MoneyFormatter
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -154,6 +160,51 @@ class CustomersAccessibilityTest {
         checks.assertSpoken(context.getString(R.string.credit_entry_delete))
     }
 
+    @Test
+    fun `a repayment shows a few payments first, and the rest when asked`() {
+        val more = context.getString(R.string.credit_match_more)
+        checks.show {
+            CreditEntryScreen(
+                state = CreditEntryUiState(
+                    isLoading = false,
+                    customer = Customer("1", "ABEBE", null, null, 0L),
+                    isRepayment = true,
+                    amountMinor = 50_000,
+                    occurredAt = 1_782_900_000_000L,
+                    matches = List(12) { match("t$it") },
+                ),
+                onEvent = {},
+                onBack = {},
+            )
+        }
+
+        checks.assertControlsAreNamedAndLargeEnough()
+        val payment = MoneyFormatter.format(PAYMENT_MINOR)
+        compose.onAllNodesWithText(payment, substring = true).assertCountEquals(5)
+        compose.onNodeWithText(more).performSemanticsAction(SemanticsActions.OnClick)
+        compose.onAllNodesWithText(payment, substring = true).assertCountEquals(12)
+        compose.onAllNodesWithText(more).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a picked payment stays in sight wherever it ranks`() {
+        val matches = List(12) { match("t$it") }
+
+        assertEquals(
+            listOf("t0", "t1", "t9"),
+            visibleMatches(matches, linkedTransactionId = "t9", limit = 2)
+                .map { it.transaction.id },
+        )
+        assertEquals(2, visibleMatches(matches, linkedTransactionId = "t1", limit = 2).size)
+        assertEquals(12, visibleMatches(matches, linkedTransactionId = null, limit = 25).size)
+    }
+
+    private fun match(id: String) = RepaymentMatch(
+        transaction = transaction(id, amountMinor = PAYMENT_MINOR).toDomain(),
+        matchesAmount = false,
+        matchesPhone = false,
+    )
+
     private fun showCustomers() {
         checks.show {
             CustomersScreen(
@@ -246,5 +297,6 @@ class CustomersAccessibilityTest {
     private companion object {
         const val OWES_MINOR = 45_000L
         const val SHOP_OWES_MINOR = 2_000L
+        const val PAYMENT_MINOR = 12_345L
     }
 }

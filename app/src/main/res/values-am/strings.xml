@@ -252,6 +252,7 @@
     <string name="credit_entry_delete_failed">ማስወገድ አልተቻለም። እንደገና ይሞክሩ።</string>
     <string name="credit_match_heading">ከእነዚህ ክፍያዎች አንዱ ነበር?</string>
     <string name="credit_match_none">ባለፈው ሳምንት ያልተያዘ ክፍያ አልደረሰም።</string>
+    <string name="credit_match_more">ተጨማሪ ክፍያዎችን አሳይ</string>
     <string name="credit_match_amount">ተመሳሳይ መጠን</string>
     <string name="credit_match_phone">ተመሳሳይ ስልክ ቁጥር</string>
     <string name="credit_match_amount_and_phone">ተመሳሳይ መጠንና ስልክ ቁጥር</string>

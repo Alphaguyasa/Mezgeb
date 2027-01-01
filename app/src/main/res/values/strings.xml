@@ -279,6 +279,7 @@
     <string name="credit_entry_delete_failed">Could not remove. Try again.</string>
     <string name="credit_match_heading">Was this one of these payments?</string>
     <string name="credit_match_none">No payment arrived in the last week that is not already accounted for.</string>
+    <string name="credit_match_more">Show more payments</string>
     <string name="credit_match_amount">Same amount</string>
     <string name="credit_match_phone">Same phone number</string>
     <string name="credit_match_amount_and_phone">Same amount and phone number</string>
