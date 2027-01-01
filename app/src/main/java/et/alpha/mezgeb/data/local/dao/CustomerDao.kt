@@ -127,47 +127,6 @@ interface CustomerDao {
     fun observeWithBalance(customerId: String): Flow<CustomerWithBalance?>
 
     /**
-     * Customers whose name or phone contains [query], as a literal substring (the same
-     * `instr` match as the ledger search, so `%` and `_` are not wildcards). An empty
-     * [query] lists everyone.
-     */
-    @Query(
-        """
-        SELECT c.id AS id,
-               c.name AS name,
-               c.phone AS phone,
-               c.note AS note,
-               c.createdAt AS createdAt,
-               c.isArchived AS isArchived,
-               COALESCE(SUM(
-                   CASE e.kind
-                       WHEN 'REPAYMENT' THEN -e.amountMinor
-                       ELSE e.amountMinor
-                   END
-               ), 0) AS balanceMinor,
-               (
-                   SELECT MIN(g.occurredAt) FROM credit_entries g
-                   WHERE g.customerId = c.id AND g.kind = 'CREDIT_GIVEN'
-                     AND (
-                           SELECT SUM(o.amountMinor) FROM credit_entries o
-                           WHERE o.customerId = c.id AND o.kind != 'REPAYMENT'
-                             AND o.occurredAt <= g.occurredAt
-                         ) > (
-                           SELECT COALESCE(SUM(r.amountMinor), 0) FROM credit_entries r
-                           WHERE r.customerId = c.id AND r.kind = 'REPAYMENT'
-                         )
-               ) AS oldestUnpaidAt
-        FROM customers c
-        LEFT JOIN credit_entries e ON e.customerId = c.id
-        WHERE c.isArchived = 0
-          AND (instr(lower(c.name), lower(:query)) > 0 OR instr(lower(c.phone), lower(:query)) > 0)
-        GROUP BY c.id
-        ORDER BY balanceMinor DESC, c.name ASC
-        """,
-    )
-    fun searchWithBalance(query: String): Flow<List<CustomerWithBalance>>
-
-    /**
      * Total outstanding across the customers still on the books.
      *
      * Only positive balances are summed. A customer the shop happens to owe money to

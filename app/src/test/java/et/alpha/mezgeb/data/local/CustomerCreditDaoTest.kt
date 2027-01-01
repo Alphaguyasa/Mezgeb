@@ -102,7 +102,6 @@ class CustomerCreditDaoTest : DatabaseTest() {
             val expected = T0 + 90 * DAY
             assertEquals(expected, customers.observeWithBalance("c1").first()?.oldestUnpaidAt)
             assertEquals(expected, customers.observeAllWithBalance().first().single().oldestUnpaidAt)
-            assertEquals(expected, customers.searchWithBalance("").first().single().oldestUnpaidAt)
         }
 
     @Test
@@ -168,28 +167,6 @@ class CustomerCreditDaoTest : DatabaseTest() {
         )
 
         assertEquals(10_000L, customers.observeTotalOutstandingMinor().first())
-    }
-
-    @Test
-    fun `search matches name or phone`() = runTest {
-        customers.insert(customer("c1", name = "Abebe", phone = "+251900000001"))
-        customers.insert(customer("c2", name = "Chaltu", phone = "+251900000002"))
-
-        assertEquals(1, customers.searchWithBalance("Abe").first().size)
-        assertEquals(1, customers.searchWithBalance("0000002").first().size)
-        assertTrue(customers.searchWithBalance("zzz").first().isEmpty())
-    }
-
-    @Test
-    fun `customer search treats percent and underscore literally`() = runTest {
-        customers.insert(customer("c1", name = "Abebe", phone = "+251900000001"))
-        customers.insert(customer("c2", name = "Shop_2", phone = null))
-
-        assertTrue(customers.searchWithBalance("%").first().isEmpty())
-        assertEquals(listOf("c2"), customers.searchWithBalance("_").first().map { it.id })
-        assertEquals(listOf("c1"), customers.searchWithBalance("abebe").first().map { it.id })
-        // An empty search still lists everyone, as the screen expects before typing.
-        assertEquals(2, customers.searchWithBalance("").first().size)
     }
 
     // --- Running statement ---------------------------------------------------------

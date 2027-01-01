@@ -9,6 +9,7 @@ import et.alpha.mezgeb.domain.model.CreditKind
 import et.alpha.mezgeb.domain.model.CreditStatementLine
 import et.alpha.mezgeb.domain.model.Customer
 import et.alpha.mezgeb.domain.model.CustomerBalance
+import et.alpha.mezgeb.util.SearchText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -23,8 +24,15 @@ class CustomerRepository @Inject constructor(
     fun observeCustomersWithBalance(): Flow<List<CustomerBalance>> =
         customerDao.observeAllWithBalance().map { rows -> rows.map { it.toDomain() } }
 
+    /**
+     * Customers whose name or phone contains [query]; see [SearchText.matches]. Filtered
+     * here because SQLite knows nothing of Amharic letters that sound the same, and the
+     * list is read whole for the screen anyway.
+     */
     fun searchCustomers(query: String): Flow<List<CustomerBalance>> =
-        customerDao.searchWithBalance(query).map { rows -> rows.map { it.toDomain() } }
+        observeCustomersWithBalance().map { rows ->
+            rows.filter { SearchText.matches(query, it.customer.name, it.customer.phone) }
+        }
 
     fun observeCustomer(id: String): Flow<CustomerBalance?> =
         customerDao.observeWithBalance(id).map { it?.toDomain() }

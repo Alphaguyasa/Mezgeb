@@ -18,6 +18,7 @@ import et.alpha.mezgeb.domain.model.ParseState
 import et.alpha.mezgeb.domain.model.RawMessage
 import et.alpha.mezgeb.domain.model.Transaction
 import et.alpha.mezgeb.domain.model.UnmatchedGroup
+import et.alpha.mezgeb.util.SearchText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Instant
@@ -69,7 +70,8 @@ class TransactionRepository @Inject constructor(
                 categoryId = filter.categoryId,
                 isReconciled = filter.isReconciled,
                 isPossibleDuplicate = filter.isPossibleDuplicate,
-                query = filter.query?.takeIf { it.isNotBlank() },
+                query = SearchText.query(filter.query),
+                phoneDigits = SearchText.phoneDigits(filter.query),
             )
         },
     ).flow.map { paging -> paging.map { it.toDomain() } }
@@ -90,7 +92,8 @@ class TransactionRepository @Inject constructor(
             categoryId = filter.categoryId,
             isReconciled = filter.isReconciled,
             isPossibleDuplicate = filter.isPossibleDuplicate,
-            query = filter.query?.takeIf { it.isNotBlank() },
+            query = SearchText.query(filter.query),
+            phoneDigits = SearchText.phoneDigits(filter.query),
         )
 
     suspend fun listTransactions(filter: TransactionFilter): List<Transaction> =
@@ -102,7 +105,8 @@ class TransactionRepository @Inject constructor(
             categoryId = filter.categoryId,
             isReconciled = filter.isReconciled,
             isPossibleDuplicate = filter.isPossibleDuplicate,
-            query = filter.query?.takeIf { it.isNotBlank() },
+            query = SearchText.query(filter.query),
+            phoneDigits = SearchText.phoneDigits(filter.query),
         ).map { it.toDomain() }
 
     fun observeRecent(limit: Int = 10): Flow<List<Transaction>> =

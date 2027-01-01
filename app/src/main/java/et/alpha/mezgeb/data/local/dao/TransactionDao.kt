@@ -134,6 +134,9 @@ interface TransactionDao {
      * `LIKE '%' || query || '%'`: with LIKE, a typed `%` or `_` acts as a wildcard and
      * a search for `%` lists every row. `lower()` folds ASCII case only, which is
      * exactly what LIKE did, so searches that worked before still match the same rows.
+     *
+     * [phoneDigits] is the same search as a phone number without its leading 0 or 251:
+     * phones are stored as `+2519...` and typed as `09...`. Null never matches.
      */
     @Query(
         """
@@ -150,6 +153,7 @@ interface TransactionDao {
                 :query IS NULL
                 OR instr(lower(counterpartyName), lower(:query)) > 0
                 OR instr(lower(counterpartyPhone), lower(:query)) > 0
+                OR instr(counterpartyPhone, :phoneDigits) > 0
                 OR instr(lower(providerTxnId), lower(:query)) > 0
                 OR instr(lower(note), lower(:query)) > 0
               )
@@ -165,6 +169,7 @@ interface TransactionDao {
         isReconciled: Boolean?,
         isPossibleDuplicate: Boolean?,
         query: String?,
+        phoneDigits: String? = null,
     ): PagingSource<Int, TransactionEntity>
 
     /** Same predicate as [pagingSourceFiltered], as a list. Used by tests and export. */
@@ -183,6 +188,7 @@ interface TransactionDao {
                 :query IS NULL
                 OR instr(lower(counterpartyName), lower(:query)) > 0
                 OR instr(lower(counterpartyPhone), lower(:query)) > 0
+                OR instr(counterpartyPhone, :phoneDigits) > 0
                 OR instr(lower(providerTxnId), lower(:query)) > 0
                 OR instr(lower(note), lower(:query)) > 0
               )
@@ -198,6 +204,7 @@ interface TransactionDao {
         isReconciled: Boolean?,
         isPossibleDuplicate: Boolean?,
         query: String?,
+        phoneDigits: String? = null,
     ): List<TransactionEntity>
 
     /**
@@ -276,6 +283,7 @@ interface TransactionDao {
                 :query IS NULL
                 OR instr(lower(counterpartyName), lower(:query)) > 0
                 OR instr(lower(counterpartyPhone), lower(:query)) > 0
+                OR instr(counterpartyPhone, :phoneDigits) > 0
                 OR instr(lower(providerTxnId), lower(:query)) > 0
                 OR instr(lower(note), lower(:query)) > 0
               )
@@ -293,6 +301,7 @@ interface TransactionDao {
         isReconciled: Boolean?,
         isPossibleDuplicate: Boolean?,
         query: String?,
+        phoneDigits: String? = null,
     ): Flow<List<DayTotal>>
 
     // --- Aggregates -------------------------------------------------------------
