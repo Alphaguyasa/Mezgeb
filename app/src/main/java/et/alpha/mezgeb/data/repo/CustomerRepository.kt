@@ -47,6 +47,12 @@ class CustomerRepository @Inject constructor(
 
     suspend fun getCustomer(id: String): Customer? = customerDao.getById(id)?.toDomain()
 
+    /** Every customer, the archived ones too. For the export; the screens leave those out. */
+    suspend fun allCustomers(): List<Customer> = customerDao.getAll().map { it.toDomain() }
+
+    /** Every credit entry of every customer, oldest first. */
+    suspend fun allEntries(): List<CreditEntry> = creditEntryDao.getAll().map { it.toDomain() }
+
     suspend fun insertCustomer(customer: Customer) = customerDao.insert(customer.toEntity())
 
     suspend fun updateCustomer(customer: Customer) = customerDao.update(customer.toEntity())
