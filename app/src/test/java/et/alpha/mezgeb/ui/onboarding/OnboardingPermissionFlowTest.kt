@@ -264,13 +264,43 @@ class OnboardingPermissionFlowTest {
     }
 
     @Test
-    fun `done leaves the screen`() {
+    fun `done asks for notifications when nothing else has, then leaves`() {
+        // The reminders need it on Android 13 and up. Only the import used to ask, so a
+        // build without an import, or a user who skipped it, never got a reminder.
+        importer.isSupported = false
+        importer.permissions = emptyList()
         showLoadedRoute()
 
-        compose.onNodeWithText(text(R.string.onboarding_done))
-            .performScrollTo()
-            .performClick()
+        tapDone()
 
+        val requested = registry.launches.single().second.toList()
+        assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS), requested)
+        assertFalse(finished)
+
+        answer(Manifest.permission.POST_NOTIFICATIONS to true)
+        assertTrue(finished)
+    }
+
+    @Test
+    fun `refusing notifications still leaves the screen`() {
+        showLoadedRoute()
+        tapDone()
+
+        answer(Manifest.permission.POST_NOTIFICATIONS to false)
+
+        assertTrue(finished)
+        assertFalse(importer.started)
+    }
+
+    @Test
+    fun `done leaves at once when notifications are already allowed`() {
+        Shadows.shadowOf(context as Application)
+            .grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        showLoadedRoute()
+
+        tapDone()
+
+        assertTrue(registry.launches.isEmpty())
         assertTrue(finished)
     }
 
@@ -306,6 +336,13 @@ class OnboardingPermissionFlowTest {
 
     private fun tapImport() {
         compose.onNodeWithText(text(R.string.onboarding_import_action))
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+    }
+
+    private fun tapDone() {
+        compose.onNodeWithText(text(R.string.onboarding_done))
             .performScrollTo()
             .performClick()
         compose.waitForIdle()
