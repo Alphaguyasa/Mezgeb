@@ -63,6 +63,8 @@ import et.alpha.mezgeb.designsystem.component.MezgebScaffold
 import et.alpha.mezgeb.domain.backup.BackupCrypto
 import et.alpha.mezgeb.domain.backup.RestoreFailure
 import et.alpha.mezgeb.domain.lock.PinCredential
+import et.alpha.mezgeb.ui.common.isCertainlyEmpty
+import et.alpha.mezgeb.ui.common.openToReplace
 import et.alpha.mezgeb.util.MezgebDates
 import java.time.ZoneId
 
@@ -84,7 +86,8 @@ fun SettingsRoute(
         } else {
             viewModel.writeBackup(
                 uri = uri.toString(),
-                openStream = { context.contentResolver.openOutputStream(uri) },
+                openStream = { context.contentResolver.openToReplace(uri) },
+                isFileEmpty = { context.contentResolver.isCertainlyEmpty(uri) },
                 deleteFile = { DocumentsContract.deleteDocument(context.contentResolver, uri) },
             )
         }
