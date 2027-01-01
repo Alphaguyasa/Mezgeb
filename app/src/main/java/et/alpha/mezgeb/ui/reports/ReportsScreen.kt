@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -49,6 +50,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import et.alpha.mezgeb.R
 import et.alpha.mezgeb.designsystem.MezgebTheme
@@ -73,7 +76,17 @@ fun ReportsRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var pendingKind by remember { mutableStateOf(ExportKind.LEDGER_CSV) }
+
+    // The figures are worked out once, and this screen is kept behind the other tabs: on
+    // the way back they must hold what was captured since, and today must be today.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.onEvent(ReportsEvent.Refresh)
+    }
+
+    // Saved: the picker is another app, and this screen can be taken down and rebuilt
+    // while it is open (the app lock, a phone short of memory). Forgotten, the credit
+    // book or the PDF chosen here was written as the ledger, under the other name.
+    var pendingKind by rememberSaveable { mutableStateOf(ExportKind.LEDGER_CSV) }
 
     // The system picker chooses where the file goes, so no storage permission is
     // needed and the export can land somewhere this app cannot read back.

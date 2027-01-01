@@ -2,6 +2,7 @@ package et.alpha.mezgeb.ui.reports
 
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
 import et.alpha.mezgeb.data.local.DAY
@@ -126,6 +127,34 @@ class ReportsViewModelTest : DatabaseTest() {
             assertEquals(1, state.report?.transactionCount)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `coming back to the screen counts what was captured since`() = runTest {
+        seedWeek()
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            awaitItemWhere { it.report?.transactionCount == 3 }
+            db.transactionDao().insert(transaction("late", amountMinor = 1_000, occurredAt = now))
+
+            viewModel.onEvent(ReportsEvent.Refresh)
+
+            val state = awaitItemWhere { it.report?.transactionCount == 4 }
+            assertEquals(81_000L, state.report?.totalInMinor)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `the chosen period survives the process, for the export that comes back to it`() = runTest {
+        val saved = SavedStateHandle()
+        viewModel(saved).onEvent(ReportsEvent.CustomRangeChosen(now - 20 * DAY, now - 10 * DAY))
+
+        val restored = viewModel(saved).state.value
+
+        assertEquals(ReportPeriod.CUSTOM, restored.period)
+        assertEquals((now - 20 * DAY)..(now - 10 * DAY), restored.customRange)
     }
 
     @Test
@@ -320,7 +349,7 @@ class ReportsViewModelTest : DatabaseTest() {
         assertTrue(output.size() > 0)
     }
 
-    private fun viewModel() = ReportsViewModel(
+    private fun viewModel(saved: SavedStateHandle = SavedStateHandle()) = ReportsViewModel(
         buildReport = BuildReportUseCase(transactions, customers, rules, zone),
         transactions = transactions,
         customers = customers,
@@ -331,6 +360,7 @@ class ReportsViewModelTest : DatabaseTest() {
         clock = clock,
         zone = zone,
         io = io,
+        saved = saved,
     )
 
     private fun period(

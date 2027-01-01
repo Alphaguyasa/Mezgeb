@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -116,35 +117,42 @@ class LedgerViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     val items: Flow<PagingData<LedgerItem>> = activeFilter
         .flatMapLatest { filter ->
-            combine(
-                transactions.pagedTransactions(filter),
-                transactions.observeDailyTotals(filter, zone),
-                rules.observeCategories(),
-            ) { paging, dayTotals, categories ->
-                val totalsByDay = dayTotals.associateBy { it.dayEpochMillis }
-                val categoryNames = categories.associate { it.id to it.name }
+            channelFlow {
+                // Cached before the combine as well as after it. A new day total or a renamed
+                // category sends the same pages through again, and Paging throws when a page
+                // stream is collected twice: a payment captured while the ledger was open
+                // closed the app. In this block's scope, so that changing the filter ends it.
+                val pages = transactions.pagedTransactions(filter).cachedIn(this)
+                combine(
+                    pages,
+                    transactions.observeDailyTotals(filter, zone),
+                    rules.observeCategories(),
+                ) { paging, dayTotals, categories ->
+                    val totalsByDay = dayTotals.associateBy { it.dayEpochMillis }
+                    val categoryNames = categories.associate { it.id to it.name }
 
-                paging
-                    .map<_, LedgerItem> { transaction ->
-                        LedgerItem.Row(
-                            transaction.toUiModel(categoryNames[transaction.categoryId]),
-                        )
-                    }
-                    .insertSeparators { before, after ->
-                        val next = (after as? LedgerItem.Row) ?: return@insertSeparators null
-                        val previous = before as? LedgerItem.Row
-                        val day = startOfDay(next)
-                        // A header goes above the first row of each day, and nowhere else.
-                        if (previous != null && startOfDay(previous) == day) {
-                            return@insertSeparators null
+                    paging
+                        .map<_, LedgerItem> { transaction ->
+                            LedgerItem.Row(
+                                transaction.toUiModel(categoryNames[transaction.categoryId]),
+                            )
                         }
-                        val totals = totalsByDay[day]
-                        LedgerItem.Header(
-                            dayEpochMillis = day,
-                            inMinor = totals?.inMinor ?: 0L,
-                            outMinor = totals?.outMinor ?: 0L,
-                        )
-                    }
+                        .insertSeparators { before, after ->
+                            val next = (after as? LedgerItem.Row) ?: return@insertSeparators null
+                            val previous = before as? LedgerItem.Row
+                            val day = startOfDay(next)
+                            // A header goes above the first row of each day, and nowhere else.
+                            if (previous != null && startOfDay(previous) == day) {
+                                return@insertSeparators null
+                            }
+                            val totals = totalsByDay[day]
+                            LedgerItem.Header(
+                                dayEpochMillis = day,
+                                inMinor = totals?.inMinor ?: 0L,
+                                outMinor = totals?.outMinor ?: 0L,
+                            )
+                        }
+                }.collect(::send)
             }
         }
         .cachedIn(viewModelScope)
