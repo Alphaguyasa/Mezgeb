@@ -262,10 +262,19 @@ class ReconcileViewModel @Inject constructor(
      * The note is kept only when the period closes with a gap. The field is hidden on
      * a balanced period, and a note typed before the gap closed would otherwise be
      * saved where the owner can no longer see it.
+     *
+     * An expected total corrected but not checked yet is checked first, and nothing is
+     * closed: the gap on screen still belongs to the old figure, and closing on it kept
+     * that figure for good. The owner sees the new gap and taps Close again.
      */
     private fun closePeriod() {
         if (local.value.isBusy) return
         val shown = state.value.openSession ?: return
+        val typed = local.value.expectedInput
+        if (typed != null && AmountNormalizer.toMinor(typed) != shown.expectedTotalMinor) {
+            saveExpected()
+            return
+        }
         val typedNote = local.value.noteInput.trim()
         local.update { it.copy(isBusy = true) }
 

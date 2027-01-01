@@ -288,6 +288,31 @@ class ReconcileViewModelTest : DatabaseTest() {
     // --- Closing, and what closing means ------------------------------------------------
 
     @Test
+    fun `a corrected figure is checked before the period can close on the old one`() = runTest {
+        seedToday(capturedInMinor = 20_000, cashMinor = 10_000)
+        viewModel.state.test {
+            awaitItemWhere { !it.isLoading }
+            viewModel.onEvent(ReconcileEvent.OpenPeriod)
+            awaitItemWhere { it.hasOpenPeriod }
+            viewModel.onEvent(ReconcileEvent.ExpectedChanged("400.00"))
+            viewModel.onEvent(ReconcileEvent.SaveExpected)
+            awaitItemWhere { it.reconciliation?.gapMinor == 10_000L }
+
+            // Corrected, and straight to Close without tapping Check.
+            viewModel.onEvent(ReconcileEvent.ExpectedChanged("350.00"))
+            viewModel.onEvent(ReconcileEvent.ClosePeriod)
+            val checked = awaitItemWhere { it.reconciliation?.gapMinor == 5_000L }
+            assertTrue(checked.hasOpenPeriod)
+            assertNull(checked.justClosedId)
+
+            viewModel.onEvent(ReconcileEvent.ClosePeriod)
+            awaitItemWhere { it.justClosedId != null }
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(35_000L, firstClosedSession().expectedTotalMinor)
+    }
+
+    @Test
     fun `closing snapshots every figure into the row`() = runTest {
         seedToday(capturedInMinor = 20_000, cashMinor = 10_000)
         closeTodayExpecting("400.00")

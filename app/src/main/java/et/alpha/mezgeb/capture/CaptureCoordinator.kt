@@ -17,6 +17,7 @@ import et.alpha.mezgeb.util.IdGenerator
 import et.alpha.mezgeb.util.MoneyFormatter
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.IOException
 import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -118,7 +119,13 @@ class CaptureCoordinator @Inject constructor(
         // exactly the failure this stamp exists to expose: a listener killed by the
         // vendor's battery manager while the app looks fine.
         if (message.source == CaptureSource.NOTIFICATION) {
-            settings.recordCapture(clock.millis())
+            // A full phone can refuse this small file while the ledger still takes the
+            // payment. The stamp is a nicety; the payment below is not.
+            try {
+                settings.recordCapture(clock.millis())
+            } catch (_: IOException) {
+                // Stays as it was; the next payment writes it.
+            }
         }
 
         when (val outcome = parserProvider.current().parse(
