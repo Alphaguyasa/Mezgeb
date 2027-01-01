@@ -156,8 +156,14 @@ class RuleBuilderViewModel @Inject constructor(
                 it.copy(exampleIndex = event.index, spans = emptyMap(), report = null)
             }
 
-            is RuleBuilderEvent.DirectionChanged -> update { it.copy(direction = event.direction) }
-            is RuleBuilderEvent.ChannelChanged -> update { it.copy(channel = event.channel) }
+            is RuleBuilderEvent.DirectionChanged -> update {
+                // The samples shown under "Test" were read in the old direction.
+                it.copy(direction = event.direction, report = null)
+            }
+
+            is RuleBuilderEvent.ChannelChanged -> update {
+                it.copy(channel = event.channel, report = null)
+            }
 
             RuleBuilderEvent.TestRule -> testRule()
             RuleBuilderEvent.SaveRule -> saveRule()

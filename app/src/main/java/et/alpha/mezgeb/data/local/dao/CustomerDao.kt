@@ -11,9 +11,10 @@ import kotlinx.coroutines.flow.Flow
 /**
  * A customer plus their outstanding balance, computed in SQL.
  *
- * [oldestUnpaidAt] is the timestamp of the earliest credit entry, used to age the
- * debt on the customers screen. It is null when the customer has never been given
- * credit.
+ * [oldestUnpaidAt] is the timestamp of the earliest credit not yet paid back, used to
+ * age the debt on the customers screen. Repayments settle the oldest credit first, as
+ * in a paper credit book: someone who paid off January and took bread yesterday owes
+ * since yesterday, not since January. It is null when nothing given is unpaid.
  */
 data class CustomerWithBalance(
     val id: String,
@@ -70,7 +71,18 @@ interface CustomerDao {
                        ELSE e.amountMinor
                    END
                ), 0) AS balanceMinor,
-               MIN(CASE WHEN e.kind = 'CREDIT_GIVEN' THEN e.occurredAt END) AS oldestUnpaidAt
+               (
+                   SELECT MIN(g.occurredAt) FROM credit_entries g
+                   WHERE g.customerId = c.id AND g.kind = 'CREDIT_GIVEN'
+                     AND (
+                           SELECT SUM(o.amountMinor) FROM credit_entries o
+                           WHERE o.customerId = c.id AND o.kind != 'REPAYMENT'
+                             AND o.occurredAt <= g.occurredAt
+                         ) > (
+                           SELECT COALESCE(SUM(r.amountMinor), 0) FROM credit_entries r
+                           WHERE r.customerId = c.id AND r.kind = 'REPAYMENT'
+                         )
+               ) AS oldestUnpaidAt
         FROM customers c
         LEFT JOIN credit_entries e ON e.customerId = c.id
         WHERE c.isArchived = 0
@@ -94,7 +106,18 @@ interface CustomerDao {
                        ELSE e.amountMinor
                    END
                ), 0) AS balanceMinor,
-               MIN(CASE WHEN e.kind = 'CREDIT_GIVEN' THEN e.occurredAt END) AS oldestUnpaidAt
+               (
+                   SELECT MIN(g.occurredAt) FROM credit_entries g
+                   WHERE g.customerId = c.id AND g.kind = 'CREDIT_GIVEN'
+                     AND (
+                           SELECT SUM(o.amountMinor) FROM credit_entries o
+                           WHERE o.customerId = c.id AND o.kind != 'REPAYMENT'
+                             AND o.occurredAt <= g.occurredAt
+                         ) > (
+                           SELECT COALESCE(SUM(r.amountMinor), 0) FROM credit_entries r
+                           WHERE r.customerId = c.id AND r.kind = 'REPAYMENT'
+                         )
+               ) AS oldestUnpaidAt
         FROM customers c
         LEFT JOIN credit_entries e ON e.customerId = c.id
         WHERE c.id = :customerId
@@ -122,7 +145,18 @@ interface CustomerDao {
                        ELSE e.amountMinor
                    END
                ), 0) AS balanceMinor,
-               MIN(CASE WHEN e.kind = 'CREDIT_GIVEN' THEN e.occurredAt END) AS oldestUnpaidAt
+               (
+                   SELECT MIN(g.occurredAt) FROM credit_entries g
+                   WHERE g.customerId = c.id AND g.kind = 'CREDIT_GIVEN'
+                     AND (
+                           SELECT SUM(o.amountMinor) FROM credit_entries o
+                           WHERE o.customerId = c.id AND o.kind != 'REPAYMENT'
+                             AND o.occurredAt <= g.occurredAt
+                         ) > (
+                           SELECT COALESCE(SUM(r.amountMinor), 0) FROM credit_entries r
+                           WHERE r.customerId = c.id AND r.kind = 'REPAYMENT'
+                         )
+               ) AS oldestUnpaidAt
         FROM customers c
         LEFT JOIN credit_entries e ON e.customerId = c.id
         WHERE c.isArchived = 0

@@ -134,6 +134,7 @@ class CreditBookViewModelTest : DatabaseTest() {
 
         viewModel.state.test {
             awaitItemWhere { !it.isLoading }
+            viewModel.onEvent(CustomersEvent.AddCustomerRequested)
             viewModel.onEvent(CustomersEvent.AddCustomer("Abebe Bekele", " +251911000001 "))
 
             val state = awaitItemWhere { it.customers.isNotEmpty() }
@@ -142,6 +143,24 @@ class CreditBookViewModelTest : DatabaseTest() {
             assertFalse(state.isAddingCustomer)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `a double tap on save adds one customer`() = runTest {
+        var next = 0
+        val viewModel = customersViewModel(ids = IdGenerator { "id-${next++}" })
+
+        viewModel.state.test {
+            awaitItemWhere { !it.isLoading }
+            viewModel.onEvent(CustomersEvent.AddCustomerRequested)
+            viewModel.onEvent(CustomersEvent.AddCustomer("Abebe Bekele", ""))
+            viewModel.onEvent(CustomersEvent.AddCustomer("Abebe Bekele", ""))
+
+            awaitItemWhere { it.customers.isNotEmpty() && !it.isAddingCustomer }
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(1, next)
+        assertEquals(1, customers.observeCustomersWithBalance().first().size)
     }
 
     // --- Customer detail --------------------------------------------------------------
@@ -627,11 +646,13 @@ class CreditBookViewModelTest : DatabaseTest() {
 
     // --- Fixtures ---------------------------------------------------------------------
 
-    private fun customersViewModel() = CustomersViewModel(
+    private fun customersViewModel(
+        ids: IdGenerator = IdGenerator { "generated" },
+    ) = CustomersViewModel(
         customers = customers,
         balances = balances,
         settings = settingsHarness.repository,
-        ids = IdGenerator { "generated" },
+        ids = ids,
         clock = clock,
     )
 

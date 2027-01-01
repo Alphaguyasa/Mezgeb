@@ -613,22 +613,21 @@ private fun EditMode(
     }
 
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = editor.occurredAt)
+        val zone = ZoneId.systemDefault()
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = MezgebDates.toPickerDay(editor.occurredAt, zone),
+        )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(
                     onClick = {
                         pickerState.selectedDateMillis?.let { picked ->
-                            // The picker returns UTC midnight. Keep the original
-                            // time of day: only the date was being changed.
-                            val zone = ZoneId.systemDefault()
-                            val timeOfDay = editor.occurredAt -
-                                MezgebDates.startOfDay(editor.occurredAt, zone)
-                            val newDay = MezgebDates.startOfDay(picked, zone)
+                            // Only the date was being changed: the time of day stays.
+                            val moved = MezgebDates.withPickedDay(editor.occurredAt, picked, zone)
                             onEvent(
                                 TransactionDetailEvent.EditorChanged(
-                                    editor.copy(occurredAt = newDay + timeOfDay),
+                                    editor.copy(occurredAt = moved),
                                 ),
                             )
                         }

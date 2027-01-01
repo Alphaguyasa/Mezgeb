@@ -153,9 +153,15 @@ class DemoDataTest {
                     CreditKind.ADJUSTMENT -> entry.amountMinor
                 }
             }
+            // Repayments settle the oldest credit first, as the app counts it.
+            var unsettled = entries.filter { it.kind == CreditKind.REPAYMENT }.sumOf { it.amountMinor }
             val oldestUnpaid = entries
                 .filter { it.kind == CreditKind.CREDIT_GIVEN }
-                .minOfOrNull { it.occurredAt } ?: Long.MAX_VALUE
+                .sortedBy { it.occurredAt }
+                .firstOrNull { entry ->
+                    unsettled -= entry.amountMinor
+                    unsettled < 0
+                }?.occurredAt ?: Long.MAX_VALUE
             balance > 0 && oldestUnpaid < thirtyDaysAgo
         }
         assertEquals(2, overdue)
