@@ -391,6 +391,13 @@ class SettingsViewModel @Inject constructor(
             val result = withContext(io) {
                 runCatching {
                     val stream = openStream() ?: error("no input stream")
+                    // First, so that being killed in between costs a slow import and not
+                    // payments. A phone too full for this small file goes on regardless.
+                    try {
+                        settings.restartSmsImport()
+                    } catch (_: IOException) {
+                        // The import then goes on from where it was, as before.
+                    }
                     stream.use { backups.restore(it, passphrase.toCharArray()) }
                 }.getOrElse { Result.failure(it) }
             }
