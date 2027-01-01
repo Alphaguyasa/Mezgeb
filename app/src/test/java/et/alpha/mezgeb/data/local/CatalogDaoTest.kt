@@ -84,15 +84,44 @@ class CategoryRuleDaoTest : DatabaseTest() {
         assertEquals(listOf("r1"), dao.getForCategory("cat_sales").map { it.id })
     }
 
-    private fun rule(id: String, categoryId: String = "cat_sales", priority: Int = 0) =
-        CategoryRuleEntity(
-            id = id,
-            matchField = MatchField.COUNTERPARTY_NAME,
-            matchType = MatchType.CONTAINS,
-            pattern = "wholesale",
-            categoryId = categoryId,
-            priority = priority,
+    @Test
+    fun `among equals the longer name comes first, then the rule made last`() = runTest {
+        db.categoryDao().insert(category("cat_sales"))
+        dao.insert(rule("z_old", pattern = "Abebe"))
+        dao.insert(rule("m_long", pattern = "Abebe Bekele"))
+        dao.insert(rule("a_new", pattern = "Abebe"))
+        dao.insert(rule("b_newest", pattern = "Abebe"))
+
+        assertEquals(
+            listOf("m_long", "b_newest", "a_new", "z_old"),
+            dao.getAll().map { it.id },
         )
+    }
+
+    @Test
+    fun `replacing a rule removes the others for the same words only`() = runTest {
+        db.categoryDao().insert(category("cat_sales"))
+        db.categoryDao().insert(category("cat_rent"))
+        dao.insert(rule("old", pattern = "ABEBE"))
+        dao.insert(rule("longer", pattern = "ABEBE BEKELE"))
+        dao.replace(rule("new", categoryId = "cat_rent", pattern = "Abebe"))
+
+        assertEquals(listOf("longer", "new"), dao.getAll().map { it.id })
+    }
+
+    private fun rule(
+        id: String,
+        categoryId: String = "cat_sales",
+        priority: Int = 0,
+        pattern: String = "wholesale",
+    ) = CategoryRuleEntity(
+        id = id,
+        matchField = MatchField.COUNTERPARTY_NAME,
+        matchType = MatchType.CONTAINS,
+        pattern = pattern,
+        categoryId = categoryId,
+        priority = priority,
+    )
 }
 
 class ParserRuleDaoTest : DatabaseTest() {

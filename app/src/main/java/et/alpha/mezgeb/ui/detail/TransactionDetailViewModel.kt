@@ -90,7 +90,10 @@ sealed interface TransactionDetailEvent {
 
     data class CategoryPicked(
         val categoryId: String?,
-        /** Also writes a CategoryRule so the next message like this is automatic. */
+        /**
+         * Also writes a CategoryRule so the next message like this is automatic. With no
+         * category it is the way back: what was always used for this name is forgotten.
+         */
         val alwaysApply: Boolean,
     ) : TransactionDetailEvent
 
@@ -326,8 +329,13 @@ class TransactionDetailViewModel @Inject constructor(
         write {
             transactions.setCategory(transaction.id, event.categoryId, clock.millis())
 
-            if (!event.alwaysApply || event.categoryId == null) return@write
-            categoryRuleFor(transaction, event.categoryId)?.let { rules.insertCategoryRule(it) }
+            if (!event.alwaysApply) return@write
+            val rule = categoryRuleFor(transaction, event.categoryId.orEmpty()) ?: return@write
+            if (event.categoryId == null) {
+                rules.forgetCategoryRule(rule)
+            } else {
+                rules.replaceCategoryRule(rule)
+            }
         }
     }
 

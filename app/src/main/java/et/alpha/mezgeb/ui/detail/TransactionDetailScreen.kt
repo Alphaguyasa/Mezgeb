@@ -384,7 +384,7 @@ private fun CategorySection(
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.detail_category_none)) },
                     onClick = {
-                        onEvent(TransactionDetailEvent.CategoryPicked(null, alwaysApply = false))
+                        onEvent(TransactionDetailEvent.CategoryPicked(null, alwaysApply))
                         expanded = false
                     },
                 )

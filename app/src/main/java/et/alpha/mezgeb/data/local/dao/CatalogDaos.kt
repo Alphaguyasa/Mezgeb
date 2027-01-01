@@ -12,6 +12,8 @@ import et.alpha.mezgeb.data.local.entity.CategoryRuleEntity
 import et.alpha.mezgeb.data.local.entity.ParserRuleEntity
 import et.alpha.mezgeb.data.local.entity.ReconciliationSessionEntity
 import et.alpha.mezgeb.domain.model.CategoryKind
+import et.alpha.mezgeb.domain.model.MatchField
+import et.alpha.mezgeb.domain.model.MatchType
 import et.alpha.mezgeb.domain.model.SessionStatus
 import kotlinx.coroutines.flow.Flow
 
@@ -51,6 +53,14 @@ interface CategoryDao {
     suspend fun deleteAll()
 }
 
+/**
+ * The first rule that matches decides, so this order does. Among equals, the longer name
+ * is the closer one ("Abebe Bekele" before "Abebe"), and then the rule made last: a shop
+ * that changed its mind means the new category. Ordered by id, which is random, an older
+ * choice won about half the time.
+ */
+private const val RULE_ORDER = "ORDER BY priority DESC, LENGTH(pattern) DESC, rowid DESC"
+
 @Dao
 interface CategoryRuleDao {
 
@@ -63,10 +73,27 @@ interface CategoryRuleDao {
     @Query("DELETE FROM category_rules WHERE id = :id")
     suspend fun delete(id: String)
 
-    @Query("SELECT * FROM category_rules ORDER BY priority DESC, id ASC")
+    /** Every rule that looks for the same words in the same place, whatever it files under. */
+    @Query(
+        """
+        DELETE FROM category_rules
+        WHERE matchField = :matchField AND matchType = :matchType
+            AND pattern = :pattern COLLATE NOCASE
+        """,
+    )
+    suspend fun deleteSame(matchField: MatchField, matchType: MatchType, pattern: String)
+
+    /** [rule] in place of any other for the same words. */
+    @Transaction
+    suspend fun replace(rule: CategoryRuleEntity) {
+        deleteSame(rule.matchField, rule.matchType, rule.pattern)
+        insert(rule)
+    }
+
+    @Query("SELECT * FROM category_rules $RULE_ORDER")
     fun observeAll(): Flow<List<CategoryRuleEntity>>
 
-    @Query("SELECT * FROM category_rules ORDER BY priority DESC, id ASC")
+    @Query("SELECT * FROM category_rules $RULE_ORDER")
     suspend fun getAll(): List<CategoryRuleEntity>
 
     @Query("SELECT * FROM category_rules WHERE categoryId = :categoryId")
