@@ -22,6 +22,7 @@ import io.mockk.coEvery
 import io.mockk.spyk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -189,6 +190,27 @@ class TransactionDetailViewModelTest : DatabaseTest() {
         assertEquals(MatchType.CONTAINS, rule.matchType)
         assertEquals("ABEBE", rule.pattern)
         assertEquals("cat_sales", rule.categoryId)
+    }
+
+    @Test
+    fun `a later choice for the same name replaces the earlier one`() = runTest {
+        seedParsedTransaction()
+        db.categoryDao().insert(category("cat_rent", name = "Rent"))
+        val viewModel = viewModel("t1")
+
+        viewModel.state.test {
+            awaitItemWhere { it.transaction != null }
+            for (category in listOf("cat_sales", "cat_rent", null)) {
+                viewModel.onEvent(
+                    TransactionDetailEvent.CategoryPicked(category, alwaysApply = true),
+                )
+                // None, chosen for always, is how a shop takes its rule back. Waits for
+                // exactly this one rule, and fails by running into the test's time limit.
+                rules.observeCategoryRules()
+                    .first { all -> all.map { it.categoryId } == listOfNotNull(category) }
+            }
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test

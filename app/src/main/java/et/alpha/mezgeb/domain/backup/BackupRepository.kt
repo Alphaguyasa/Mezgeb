@@ -86,7 +86,9 @@ class BackupRepository @Inject constructor(
                 payload.customers.forEach { database.customerDao().insert(it) }
                 database.creditEntryDao().insertAll(payload.creditEntries)
                 database.categoryDao().insertIgnoringExisting(payload.categories)
-                payload.categoryRules.forEach { database.categoryRuleDao().insert(it) }
+                // Written in the order they apply, where the newest of two equals is first;
+                // inserted from the back, so that it is the newest again.
+                payload.categoryRules.asReversed().forEach { database.categoryRuleDao().insert(it) }
                 database.parserRuleDao().upsertAll(payload.parserRules)
                 payload.reconciliationSessions.forEach {
                     database.reconciliationSessionDao().insert(it)

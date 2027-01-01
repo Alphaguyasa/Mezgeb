@@ -51,6 +51,13 @@ class RuleRepository @Inject constructor(
 
     suspend fun insertCategoryRule(rule: CategoryRule) = categoryRuleDao.insert(rule.toEntity())
 
+    /** [rule] in place of an earlier choice for the same name or phone. */
+    suspend fun replaceCategoryRule(rule: CategoryRule) = categoryRuleDao.replace(rule.toEntity())
+
+    /** Forgets what was chosen for the words [rule] looks for. */
+    suspend fun forgetCategoryRule(rule: CategoryRule) =
+        categoryRuleDao.deleteSame(rule.matchField, rule.matchType, rule.pattern)
+
     suspend fun updateCategoryRule(rule: CategoryRule) = categoryRuleDao.update(rule.toEntity())
 
     suspend fun deleteCategoryRule(id: String) = categoryRuleDao.delete(id)
