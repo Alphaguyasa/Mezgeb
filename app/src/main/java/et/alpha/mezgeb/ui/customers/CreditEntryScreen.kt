@@ -214,19 +214,19 @@ fun CreditEntryScreen(
     }
 
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = state.occurredAt)
+        val zone = ZoneId.systemDefault()
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = MezgebDates.toPickerDay(state.occurredAt, zone),
+        )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(
                     onClick = {
                         pickerState.selectedDateMillis?.let { picked ->
-                            val zone = ZoneId.systemDefault()
-                            val timeOfDay = state.occurredAt -
-                                MezgebDates.startOfDay(state.occurredAt, zone)
                             onEvent(
                                 CreditEntryEvent.DateChanged(
-                                    MezgebDates.startOfDay(picked, zone) + timeOfDay,
+                                    MezgebDates.withPickedDay(state.occurredAt, picked, zone),
                                 ),
                             )
                         }

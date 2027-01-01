@@ -88,6 +88,57 @@ class CustomerCreditDaoTest : DatabaseTest() {
         }
 
     @Test
+    fun `a repayment settles the oldest credit first, so the debt ages from what is left`() =
+        runTest {
+            customers.insert(customer("c1"))
+            credit.insertAll(
+                listOf(
+                    creditEntry("e1", "c1", CreditKind.CREDIT_GIVEN, 10_000, T0),
+                    creditEntry("e2", "c1", CreditKind.REPAYMENT, 10_000, T0 + DAY),
+                    creditEntry("e3", "c1", CreditKind.CREDIT_GIVEN, 5_000, T0 + 90 * DAY),
+                ),
+            )
+
+            val expected = T0 + 90 * DAY
+            assertEquals(expected, customers.observeWithBalance("c1").first()?.oldestUnpaidAt)
+            assertEquals(expected, customers.observeAllWithBalance().first().single().oldestUnpaidAt)
+            assertEquals(expected, customers.searchWithBalance("").first().single().oldestUnpaidAt)
+        }
+
+    @Test
+    fun `a part payment leaves the credit it did not cover as the oldest`() = runTest {
+        customers.insert(customer("c1"))
+        credit.insertAll(
+            listOf(
+                creditEntry("e1", "c1", CreditKind.CREDIT_GIVEN, 10_000, T0),
+                creditEntry("e2", "c1", CreditKind.CREDIT_GIVEN, 10_000, T0 + 10 * DAY),
+                creditEntry("e3", "c1", CreditKind.REPAYMENT, 9_999, T0 + 20 * DAY),
+            ),
+        )
+        assertEquals(T0, customers.observeWithBalance("c1").first()?.oldestUnpaidAt)
+
+        credit.insertAll(listOf(creditEntry("e4", "c1", CreditKind.REPAYMENT, 1, T0 + 21 * DAY)))
+        assertEquals(T0 + 10 * DAY, customers.observeWithBalance("c1").first()?.oldestUnpaidAt)
+    }
+
+    @Test
+    fun `a settled customer has no unpaid credit, and another customer's entries do not count`() =
+        runTest {
+            customers.insert(customer("c1"))
+            customers.insert(customer("c2"))
+            credit.insertAll(
+                listOf(
+                    creditEntry("e1", "c1", CreditKind.CREDIT_GIVEN, 10_000, T0),
+                    creditEntry("e2", "c1", CreditKind.REPAYMENT, 10_000, T0 + DAY),
+                    creditEntry("e3", "c2", CreditKind.CREDIT_GIVEN, 7_000, T0 + 2 * DAY),
+                ),
+            )
+
+            assertNull(customers.observeWithBalance("c1").first()?.oldestUnpaidAt)
+            assertEquals(T0 + 2 * DAY, customers.observeWithBalance("c2").first()?.oldestUnpaidAt)
+        }
+
+    @Test
     fun `customers are listed by balance descending`() = runTest {
         customers.insert(customer("c1", name = "Small"))
         customers.insert(customer("c2", name = "Big"))

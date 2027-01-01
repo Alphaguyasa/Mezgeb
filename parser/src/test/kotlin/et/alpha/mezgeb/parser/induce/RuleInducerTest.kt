@@ -159,6 +159,28 @@ class RuleInducerTest {
     }
 
     @Test
+    fun `a name that ends the message is left out, never cut to its first letter`() {
+        val body = "You have received ETB 1,200.50 from ABEBE BEKELE"
+        val outcome = inducer.induce(
+            SENDER,
+            body,
+            listOf("1,200.50" to SemanticField.AMOUNT, "ABEBE BEKELE" to SemanticField.COUNTERPARTY_NAME)
+                .map { (text, field) ->
+                    val start = body.indexOf(text)
+                    TaggedSpan(field, start, start + text.length)
+                },
+        )
+        val rule = (outcome as InductionOutcome.Success).induced.rule
+        val parser = MessageParser(listOf(rule), SenderAllowlist(listOf(rule.senderPattern)))
+
+        for (ending in listOf("", " ", "\n")) {
+            val parsed = assertIs<ParseOutcome.Success>(parser.parse(SENDER, body + ending, 0L))
+            assertEquals(120_050L, parsed.fields.amountMinor)
+            assertNull(parsed.fields.counterpartyName)
+        }
+    }
+
+    @Test
     fun `nothing is degraded when nothing needs to be`() {
         assertNull(inducedRule().degradedField)
     }

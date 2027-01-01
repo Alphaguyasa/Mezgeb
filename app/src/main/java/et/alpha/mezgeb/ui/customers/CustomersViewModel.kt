@@ -112,8 +112,12 @@ class CustomersViewModel @Inject constructor(
 
     private fun addCustomer(event: CustomersEvent.AddCustomer) {
         val name = event.name.trim()
-        if (name.isEmpty()) return
+        // A second tap, while the first is saving or before the dialog has closed, would
+        // put the same customer on the books twice.
+        val current = local.value
+        if (name.isEmpty() || current.isSaving || !current.isAddingCustomer) return
 
+        local.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             val result = runCatching {
                 customers.insertCustomer(
@@ -128,9 +132,9 @@ class CustomersViewModel @Inject constructor(
             }
             local.update {
                 if (result.isSuccess) {
-                    it.copy(isAddingCustomer = false)
+                    it.copy(isAddingCustomer = false, isSaving = false)
                 } else {
-                    it.copy(errorMessage = CustomersUiState.ErrorKind.SAVE_FAILED)
+                    it.copy(errorMessage = CustomersUiState.ErrorKind.SAVE_FAILED, isSaving = false)
                 }
             }
         }
@@ -139,6 +143,7 @@ class CustomersViewModel @Inject constructor(
     private data class LocalState(
         val query: String = "",
         val isAddingCustomer: Boolean = false,
+        val isSaving: Boolean = false,
         val errorMessage: CustomersUiState.ErrorKind? = null,
     )
 

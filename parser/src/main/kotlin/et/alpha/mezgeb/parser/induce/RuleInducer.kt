@@ -175,7 +175,15 @@ class RuleInducer {
             }
             // Only a little of what follows the last span, and no end anchor. See
             // TRAILING_CONTEXT_CHARS.
-            append(generaliseLiteral(body.substring(cursor).take(TRAILING_CONTEXT_CHARS)))
+            val tail = body.substring(cursor)
+            if (tail.isBlank() && classes[spans.last().field] == SpanClass.FREE_TEXT) {
+                // Nothing follows to stop a non-greedy group, which then takes a single
+                // letter: a payer "ABEBE BEKELE" was recorded as "A". Held to the end
+                // instead, where the engine treats a value as possibly cut off.
+                append(END_OF_MESSAGE)
+            } else {
+                append(generaliseLiteral(tail.take(TRAILING_CONTEXT_CHARS)))
+            }
         }
 
         val senderPattern = Regex.escape(SenderNormalizer.normalize(sender))
@@ -328,6 +336,8 @@ class RuleInducer {
          * kept in full, because those are the template's actual signature.
          */
         const val TRAILING_CONTEXT_CHARS = 24
+
+        const val END_OF_MESSAGE = """\s*$"""
 
         /** Most specific first. The first of these present is the one degraded. */
         val SPECIFICITY = listOf(

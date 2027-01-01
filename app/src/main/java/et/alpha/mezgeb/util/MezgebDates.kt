@@ -3,6 +3,7 @@ package et.alpha.mezgeb.util
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -60,6 +61,22 @@ object MezgebDates {
     /** 24-hour, because a receipt time is read, not spoken. */
     fun formatTime(epochMillis: Long, zone: ZoneId, locale: Locale): String =
         timeFormatter(locale).format(Instant.ofEpochMilli(epochMillis).atZone(zone))
+
+    /**
+     * What a Material date picker needs to open on the local day of [epochMillis].
+     *
+     * The picker reads and returns days as midnight UTC. Handed the instant itself, it
+     * opened on the day before for anything recorded between midnight and 3 in the
+     * morning in Addis, and confirming it without a change moved the entry back a day.
+     */
+    fun toPickerDay(epochMillis: Long, zone: ZoneId): Long =
+        localDate(epochMillis, zone).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+    /** [epochMillis] moved to the day picked in a date picker, its time of day kept. */
+    fun withPickedDay(epochMillis: Long, pickedUtcMillis: Long, zone: ZoneId): Long =
+        Instant.ofEpochMilli(epochMillis).atZone(zone)
+            .with(localDate(pickedUtcMillis, ZoneOffset.UTC))
+            .toInstant().toEpochMilli()
 
     /** The local date, for anything that needs to compare days rather than instants. */
     fun localDate(epochMillis: Long, zone: ZoneId): LocalDate =
