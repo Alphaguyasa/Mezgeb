@@ -22,6 +22,8 @@ import et.alpha.mezgeb.parser.model.SemanticField
 import et.alpha.mezgeb.parser.rule.DirectionStrategy
 import et.alpha.mezgeb.parser.rule.ParserRule
 import et.alpha.mezgeb.util.IdGenerator
+import io.mockk.coEvery
+import io.mockk.spyk
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -36,6 +38,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -66,15 +69,17 @@ class CaptureCoordinatorTest : DatabaseTest() {
         settings = settingsHarness.repository
         transactions = TransactionRepository(db.transactionDao(), db.rawMessageDao())
         rules = RuleRepository(db.categoryDao(), db.categoryRuleDao(), db.parserRuleDao())
-        coordinator = CaptureCoordinator(
-            transactions = transactions,
-            rules = rules,
-            parserProvider = FakeParserProvider(MessageParser(TEST_RULES)),
-            settings = settings,
-            ids = SequentialIds(),
-            clock = Clock.fixed(Instant.ofEpochMilli(NOW), ZoneOffset.UTC),
-        )
+        coordinator = coordinatorWith(settings)
     }
+
+    private fun coordinatorWith(settings: SettingsRepository) = CaptureCoordinator(
+        transactions = transactions,
+        rules = rules,
+        parserProvider = FakeParserProvider(MessageParser(TEST_RULES)),
+        settings = settings,
+        ids = SequentialIds(),
+        clock = Clock.fixed(Instant.ofEpochMilli(NOW), ZoneOffset.UTC),
+    )
 
     @After
     fun stopDataStore() {
@@ -101,6 +106,16 @@ class CaptureCoordinatorTest : DatabaseTest() {
         assertEquals("telebirr_received", raw?.matchedRuleId)
         // Stored normalised, so the review queue groups one sender as one sender.
         assertEquals("127", raw?.sender)
+    }
+
+    @Test
+    fun `a full phone that refuses the health stamp still records the payment`() = runTest {
+        val refusing = spyk(settings)
+        coEvery { refusing.recordCapture(any()) } throws IOException("No space left on device")
+
+        val outcome = coordinatorWith(refusing).capture(notification(TELEBIRR_NOTIFICATION))
+
+        assertEquals(45_000L, transactions.getTransaction((outcome as CaptureOutcome.Recorded).transactionId)?.amountMinor)
     }
 
     @Test
