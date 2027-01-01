@@ -30,9 +30,17 @@ object LaunchRequest {
                     Intent.FLAG_ACTIVITY_SINGLE_TOP,
             )
 
-    /** The screen [intent] asks for, or null for an ordinary launch. */
-    fun destinationFor(intent: Intent?): MezgebDestination? = when (intent?.action) {
-        ACTION_OPEN_RECONCILE -> MezgebDestination.Reconcile
+    /**
+     * The screen [intent] asks for, or null for an ordinary launch.
+     *
+     * Opening the app from the recent apps list is an ordinary launch, although Android
+     * hands over the intent that first started it: last week's reminder would otherwise
+     * open Reconcile again every time.
+     */
+    fun destinationFor(intent: Intent?): MezgebDestination? = when {
+        intent == null -> null
+        intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0 -> null
+        intent.action == ACTION_OPEN_RECONCILE -> MezgebDestination.Reconcile
         else -> null
     }
 }

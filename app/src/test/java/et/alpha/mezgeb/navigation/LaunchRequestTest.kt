@@ -34,6 +34,14 @@ class LaunchRequestTest {
     }
 
     @Test
+    fun `reopening from the recent apps list does not open the reminder again`() {
+        val intent = LaunchRequest.openReconcile(context)
+            .addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+
+        assertNull(LaunchRequest.destinationFor(intent))
+    }
+
+    @Test
     fun `an ordinary launch asks for no screen`() {
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
 
