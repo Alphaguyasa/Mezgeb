@@ -93,6 +93,16 @@ fun OnboardingRoute(
         }
     }
 
+    val finish = {
+        viewModel.onEvent(OnboardingEvent.Finish)
+        onFinished()
+    }
+    // Yes, no or backed out of: the answer decides only whether the weekly reminder and
+    // the evening check can speak. Nobody is kept on this screen for it.
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { finish() }
+
     OnboardingScreen(
         state = state,
         onEvent = viewModel::onEvent,
@@ -114,8 +124,10 @@ fun OnboardingRoute(
             }
         },
         onFinish = {
-            viewModel.onEvent(OnboardingEvent.Finish)
-            onFinished()
+            // Without the import this was never asked at all, and on Android 13 and up
+            // both reminders then stayed silent for good.
+            val missing = withNotificationPermission(emptyList()).filterNot { context.holds(it) }
+            if (missing.isEmpty()) finish() else notificationLauncher.launch(missing.toTypedArray())
         },
         modifier = modifier,
     )
@@ -416,7 +428,8 @@ private fun ImportCard(
 
 /**
  * Adds the notification permission alongside the importer's own, on the versions
- * that need it, so the progress notification is actually visible. Kept out of the
+ * that need it, so the progress notification and the later reminders are actually
+ * visible. Kept out of the
  * importer's own list because a refusal here must not stop the import.
  *
  * Internal rather than private so the permission-flow test can check the pre-33 list.
