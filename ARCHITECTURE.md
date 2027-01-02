@@ -190,6 +190,8 @@ tested.
 - **A lost key deletes nothing.** The unreadable ledger is set aside as
   `.unreadable-<time>`, an empty one is started, and a dialog says so. The way back is a
   backup. A Keystore that is only busy is not a lost key: that fails, and is tried again.
+  The two look alike, so `KeystoreAccess` asks the Keystore to make and use a new key
+  before it calls one lost.
 - Any code that opens `MezgebDatabase.NAME` must use the injected
   `SupportSQLiteOpenHelper.Factory`, or it opens an empty plain file. The demo's example
   shop has a file of its own and stays plain.
@@ -199,6 +201,8 @@ tested.
   turn off. No hash makes ten thousand four-digit possibilities unguessable to someone who
   can run the comparison — PBKDF2 buys time per guess, and the Keystore-backed key is the
   actual barrier.
+- The same loss takes the PIN with it: the lock is then off until a new PIN is set. A PIN
+  nobody can check would close the app at every start, and lock the shop out for good.
 - Biometric via `androidx.biometric`, with the PIN always available as fallback.
   Exponential backoff after five wrong guesses.
 - `FLAG_SECURE` set on the window. The lock is drawn *instead of* the navigation graph,

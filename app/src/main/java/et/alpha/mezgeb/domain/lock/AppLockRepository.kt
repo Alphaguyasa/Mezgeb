@@ -6,6 +6,10 @@ import androidx.core.content.edit
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKeys
 import dagger.hilt.android.qualifiers.ApplicationContext
+import et.alpha.mezgeb.data.local.vault.KeyLostException
+import et.alpha.mezgeb.data.local.vault.KeystoreAccess
+import et.alpha.mezgeb.data.local.vault.LedgerVault
+import et.alpha.mezgeb.data.local.vault.deleteKeystoreKey
 import et.alpha.mezgeb.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -41,6 +45,22 @@ class AppLockRepository @Inject constructor(
 ) {
 
     /**
+     * When the phone lost the key this file is sealed with, the PIN is gone with it and
+     * the file starts over, without a PIN. The other choice is an app that closes at
+     * every start, which also hides what [LedgerVault] does about the same loss: the
+     * ledger's own key lives in the same Keystore.
+     */
+    private val prefs: SharedPreferences by lazy {
+        try {
+            KeystoreAccess().open(::openPrefs)
+        } catch (_: KeyLostException) {
+            context.deleteSharedPreferences(FILE_NAME)
+            deleteKeystoreKey(MASTER_KEY_ALIAS)
+            openPrefs()
+        }
+    }
+
+    /**
      * The `MasterKeys` form, not `MasterKey.Builder`.
      *
      * The builder arrived in security-crypto 1.1.0, which has been in alpha for years.
@@ -49,15 +69,13 @@ class AppLockRepository @Inject constructor(
      * a nicer constructor.
      */
     @Suppress("DEPRECATION")
-    private val prefs: SharedPreferences by lazy {
-        EncryptedSharedPreferences.create(
-            FILE_NAME,
-            MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
-            context,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        )
-    }
+    private fun openPrefs(): SharedPreferences = EncryptedSharedPreferences.create(
+        FILE_NAME,
+        MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
+        context,
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+    )
 
     fun isLockEnabled(): Boolean = prefs.contains(KEY_HASH)
 
@@ -182,6 +200,8 @@ class AppLockRepository @Inject constructor(
 
     private companion object {
         const val FILE_NAME = "mezgeb_lock"
+        /** What [MasterKeys.AES256_GCM_SPEC] calls its key. */
+        const val MASTER_KEY_ALIAS = "_androidx_security_master_key_"
         const val KEY_SALT = "pin_salt"
         const val KEY_HASH = "pin_hash"
         const val KEY_FAILED = "failed_attempts"

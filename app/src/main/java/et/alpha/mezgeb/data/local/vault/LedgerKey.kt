@@ -71,16 +71,26 @@ interface KeyWrapper {
  * phone is in a pocket, so the ledger has to open without anyone there, and a key tied
  * to the lock is destroyed when the owner changes it.
  */
-class KeystoreKeyWrapper(private val alias: String) : KeyWrapper {
+class KeystoreKeyWrapper internal constructor(
+    private val alias: String,
+    private val keystore: KeystoreAccess,
+) : KeyWrapper {
+
+    constructor(alias: String) : this(alias, KeystoreAccess())
 
     override fun wrap(plain: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, existingKey() ?: generateKey())
+        // Only ever for a new secret, so a key that cannot be read has nothing left to
+        // open, and making a new one in its place loses nothing.
+        val key = runCatching { existingKey() }.getOrNull() ?: generateKey()
+        cipher.init(Cipher.ENCRYPT_MODE, key)
         val iv = cipher.iv
         return byteArrayOf(iv.size.toByte()) + iv + cipher.doFinal(plain)
     }
 
-    override fun unwrap(wrapped: ByteArray): ByteArray {
+    override fun unwrap(wrapped: ByteArray): ByteArray = keystore.open { unwrapOnce(wrapped) }
+
+    private fun unwrapOnce(wrapped: ByteArray): ByteArray {
         val key = existingKey() ?: throw KeyLostException("no key in the Keystore")
         val ivSize = wrapped.firstOrNull()?.toInt() ?: 0
         if (ivSize !in IV_SIZES || wrapped.size <= 1 + ivSize) {
