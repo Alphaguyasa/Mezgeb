@@ -337,6 +337,34 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `a whole backup stays a success when its date does not fit on the phone`() = runTest {
+        coEvery { settings.recordBackup(any()) } throws IOException("disk full")
+
+        val viewModel = viewModel()
+        viewModel.backUp()
+
+        assertEquals(SettingsMessage.BackupWritten("content://backup"), viewModel.state.value.message)
+        assertFalse(viewModel.state.value.isBusy)
+    }
+
+    @Test
+    fun `a phone without a file picker says so and forgets the passphrase`() = runTest {
+        val viewModel = viewModel()
+        viewModel.holdBackupPassphrase("correct horse")
+
+        viewModel.backupPickerMissing()
+        assertEquals(SettingsMessage.BackupFailed, viewModel.state.value.message)
+        viewModel.backUp(passphrase = null)
+        coVerify(exactly = 0) { backups.writeBackup(any(), any()) }
+
+        viewModel.restorePickerMissing()
+        assertEquals(
+            SettingsMessage.RestoreFailed(RestoreFailure.MALFORMED),
+            viewModel.state.value.message,
+        )
+    }
+
+    @Test
     fun `the held passphrase is the one the backup is written with`() = runTest {
         val seen = mutableListOf<String>()
         coEvery { backups.writeBackup(any(), any()) } answers {

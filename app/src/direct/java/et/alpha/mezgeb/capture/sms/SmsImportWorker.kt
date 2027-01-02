@@ -26,6 +26,7 @@ import et.alpha.mezgeb.capture.MessageSink
 import et.alpha.mezgeb.data.settings.SettingsRepository
 import et.alpha.mezgeb.data.settings.inAppLanguage
 import et.alpha.mezgeb.domain.model.CaptureSource
+import java.io.IOException
 import java.time.Clock
 
 /**
@@ -111,8 +112,13 @@ class SmsImportWorker @AssistedInject constructor(
         // Only after a clean pass. A run that dies halfway leaves the cursor where it
         // was, so the next attempt re-reads the same rows — which the dedup index
         // makes cheap and harmless, and which is far better than skipping a payment.
-        settings.setSmsImportSince(newestDate, clock.millis())
-        settings.recordSmsImport(clock.millis())
+        try {
+            settings.setSmsImportSince(newestDate, clock.millis())
+            settings.recordSmsImport(clock.millis())
+        } catch (_: IOException) {
+            // A phone too full for this small file. The payments are in the ledger, so the
+            // import did not fail; the next one reads the same messages once more.
+        }
 
         return Result.success(
             workDataOf(

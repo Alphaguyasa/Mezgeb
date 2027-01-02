@@ -193,6 +193,10 @@ class ReportsViewModel @Inject constructor(
         }
     }
 
+    /** The phone has nothing to choose a place for the file with. */
+    fun exportPickerMissing() =
+        _state.update { it.copy(errorMessage = ReportsUiState.ErrorKind.EXPORT_FAILED) }
+
     private suspend fun writeExport(kind: ExportKind, stream: OutputStream) {
         val current = _state.value
         val bounds = boundsFor(current)

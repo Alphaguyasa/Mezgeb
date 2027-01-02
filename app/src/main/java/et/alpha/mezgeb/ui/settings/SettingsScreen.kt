@@ -64,6 +64,7 @@ import et.alpha.mezgeb.domain.backup.BackupCrypto
 import et.alpha.mezgeb.domain.backup.RestoreFailure
 import et.alpha.mezgeb.domain.lock.PinCredential
 import et.alpha.mezgeb.ui.common.isCertainlyEmpty
+import et.alpha.mezgeb.ui.common.launchIfPossible
 import et.alpha.mezgeb.ui.common.openToReplace
 import et.alpha.mezgeb.util.MezgebDates
 import java.time.ZoneId
@@ -112,9 +113,11 @@ fun SettingsRoute(
         onBack = onBack,
         onBackupConfirmed = { passphrase ->
             viewModel.holdBackupPassphrase(passphrase)
-            createBackup.launch(BACKUP_FILE_NAME)
+            if (!createBackup.launchIfPossible(BACKUP_FILE_NAME)) viewModel.backupPickerMissing()
         },
-        onRestoreRequested = { openBackup.launch(arrayOf("*/*")) },
+        onRestoreRequested = {
+            if (!openBackup.launchIfPossible(arrayOf("*/*"))) viewModel.restorePickerMissing()
+        },
         onRestoreConfirmed = { uri, passphrase ->
             viewModel.restore(passphrase) {
                 context.contentResolver.openInputStream(uri.toUri())
