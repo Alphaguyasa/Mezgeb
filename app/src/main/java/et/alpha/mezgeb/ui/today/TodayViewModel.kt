@@ -184,6 +184,10 @@ class TodayViewModel @Inject constructor(
             TodayEvent.Refresh -> {
                 captureHealth.refresh()
                 refreshes.update { it + 1 }
+                viewModelScope.launch {
+                    // Refused by a full phone, it is tried again on the next return.
+                    runCatching { settings.pullBackFutureTimes(clock.millis()) }
+                }
             }
 
             TodayEvent.BackupReminderDismissed -> viewModelScope.launch {

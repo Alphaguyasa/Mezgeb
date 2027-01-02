@@ -90,6 +90,23 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * Moves every time later than [now] back to [now].
+     *
+     * Such a time was written while the phone's clock was ahead, and has not come yet.
+     * Counted from it, "no payment has arrived for two days" and "the last backup is a
+     * month old" stayed silent until that date came round, which can be years: the two
+     * warnings that stand between a shop and a lost ledger. From now on the count is at
+     * most one interval late.
+     */
+    suspend fun pullBackFutureTimes(now: Long) {
+        dataStore.edit { prefs ->
+            for (key in COUNTED_FROM) {
+                if ((prefs[key] ?: continue) > now) prefs[key] = now
+            }
+        }
+    }
+
     // --- Onboarding -----------------------------------------------------------------
 
     fun observeOnboardingCompleted(): Flow<Boolean> =
@@ -287,6 +304,10 @@ class SettingsRepository @Inject constructor(
         val LAST_SMS_IMPORT_AT = longPreferencesKey("last_sms_import_at")
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
         val BACKUP_REMINDER_DISMISSED_AT = longPreferencesKey("backup_reminder_dismissed_at")
+
+        /** The times a warning counts from; see [pullBackFutureTimes]. */
+        val COUNTED_FROM =
+            listOf(LAST_CAPTURE_AT, FIRST_RUN_AT, LAST_BACKUP_AT, BACKUP_REMINDER_DISMISSED_AT)
     }
 }
 
