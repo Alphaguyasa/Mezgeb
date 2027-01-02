@@ -68,7 +68,13 @@ class LanguagePreference @Inject constructor(
      */
     fun wrap(base: Context): Context {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return base
-        val tag = current().tag ?: return base
+        val tag = current().tag
+        if (tag == null) {
+            // The choice may just have gone back to the phone's language, and the default
+            // set below outlives it: dates stayed in the old one until the app was closed.
+            Locale.setDefault(base.resources.configuration.locales[0])
+            return base
+        }
 
         val locale = Locale.forLanguageTag(tag)
         Locale.setDefault(locale)
@@ -84,3 +90,14 @@ class LanguagePreference @Inject constructor(
         const val KEY_TAG = "language_tag"
     }
 }
+
+/**
+ * This context in the language chosen in the app, for text written outside a screen:
+ * notifications and the PDF.
+ *
+ * Only the Activity is wrapped at start. On Android 8 to 12 everything that holds the
+ * application context spoke the phone's language instead, so a shop using the app in
+ * Amharic on a phone set to English got its summary and its evening note in English.
+ * Asked for each time and not kept, because the choice can change while the app runs.
+ */
+fun Context.inAppLanguage(): Context = LanguagePreference(this).wrap(this)

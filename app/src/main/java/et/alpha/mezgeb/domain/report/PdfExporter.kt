@@ -7,6 +7,7 @@ import android.graphics.pdf.PdfDocument
 import androidx.core.content.res.ResourcesCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import et.alpha.mezgeb.R
+import et.alpha.mezgeb.data.settings.inAppLanguage
 import et.alpha.mezgeb.ui.common.CategoryLabels
 import et.alpha.mezgeb.util.MezgebDates
 import et.alpha.mezgeb.util.MoneyFormatter
@@ -34,6 +35,7 @@ class PdfExporter @Inject constructor(
 ) {
 
     fun write(report: Report, shopName: String, generatedAt: Long, output: OutputStream) {
+        val words = context.inAppLanguage()
         val document = PdfDocument()
         val page = document.startPage(
             PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, 1).create(),
@@ -54,7 +56,7 @@ class PdfExporter @Inject constructor(
         canvas.drawText(shopName, MARGIN, y, title)
         y += 20f
         canvas.drawText(
-            context.getString(
+            words.getString(
                 R.string.report_pdf_period,
                 MezgebDates.formatFullDate(report.periodStart, zone, Locale.getDefault()),
                 MezgebDates.formatFullDate(report.periodEnd, zone, Locale.getDefault()),
@@ -65,13 +67,13 @@ class PdfExporter @Inject constructor(
         )
 
         y += 32f
-        canvas.drawText(context.getString(R.string.report_summary), MARGIN, y, heading)
+        canvas.drawText(words.getString(R.string.report_summary), MARGIN, y, heading)
         y += 18f
-        y = drawRow(canvas, context.getString(R.string.today_total_in), report.totalInMinor, y, body)
-        y = drawRow(canvas, context.getString(R.string.today_total_out), report.totalOutMinor, y, body)
-        y = drawRow(canvas, context.getString(R.string.today_net), report.netMinor, y, body)
+        y = drawRow(canvas, words.getString(R.string.today_total_in), report.totalInMinor, y, body)
+        y = drawRow(canvas, words.getString(R.string.today_total_out), report.totalOutMinor, y, body)
+        y = drawRow(canvas, words.getString(R.string.today_net), report.netMinor, y, body)
         canvas.drawText(
-            context.resources.getQuantityString(
+            words.resources.getQuantityString(
                 R.plurals.report_transaction_count,
                 report.transactionCount,
                 report.transactionCount,
@@ -82,10 +84,10 @@ class PdfExporter @Inject constructor(
         )
 
         y += 32f
-        canvas.drawText(context.getString(R.string.report_by_category), MARGIN, y, heading)
+        canvas.drawText(words.getString(R.string.report_by_category), MARGIN, y, heading)
         y += 18f
         report.byCategory.forEach { slice ->
-            val label = CategoryLabels.label(context, slice.categoryId, slice.label)
+            val label = CategoryLabels.label(words, slice.categoryId, slice.label)
             canvas.drawText(label, MARGIN, y, body)
             canvas.drawText(
                 MoneyFormatter.format(slice.amountMinor) + "   " + percent(slice.share),
@@ -99,7 +101,7 @@ class PdfExporter @Inject constructor(
         // The generation stamp goes at the foot because a printed summary outlives the
         // screen it came from, and "as of when" is the first thing anyone asks of one.
         canvas.drawText(
-            context.getString(
+            words.getString(
                 R.string.report_pdf_generated,
                 MezgebDates.formatFullDate(generatedAt, zone, Locale.getDefault()),
                 MezgebDates.formatTime(generatedAt, zone, Locale.getDefault()),

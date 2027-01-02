@@ -22,6 +22,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import et.alpha.mezgeb.R
 import et.alpha.mezgeb.data.repo.ReconciliationRepository
 import et.alpha.mezgeb.data.settings.SettingsRepository
+import et.alpha.mezgeb.data.settings.inAppLanguage
 import et.alpha.mezgeb.navigation.LaunchRequest
 import et.alpha.mezgeb.util.MezgebDates
 import java.time.Clock
@@ -78,21 +79,22 @@ class ReconcileReminderWorker @AssistedInject constructor(
         // appear. That is the user's answer, not an error.
         if (!granted) return
 
+        val words = context.inAppLanguage()
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                context.getString(R.string.reconcile_reminder_channel),
+                words.getString(R.string.reconcile_reminder_channel),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = context.getString(R.string.reconcile_reminder_channel_description)
+                description = words.getString(R.string.reconcile_reminder_channel_description)
             },
         )
 
         manager.notify(
             NOTIFICATION_ID,
             NotificationCompat.Builder(context, CHANNEL_ID)
-                .setContentTitle(context.getString(R.string.reconcile_reminder_title))
-                .setContentText(context.getString(R.string.reconcile_reminder_body))
+                .setContentTitle(words.getString(R.string.reconcile_reminder_title))
+                .setContentText(words.getString(R.string.reconcile_reminder_body))
                 .setSmallIcon(R.drawable.ic_stat_mezgeb)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 // Without this, tapping the reminder did nothing at all (ROADMAP R49).

@@ -2,9 +2,11 @@ package et.alpha.mezgeb.domain.reconcile
 
 import android.Manifest
 import android.app.Application
+import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
@@ -12,10 +14,13 @@ import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
 import et.alpha.mezgeb.MainActivity
+import et.alpha.mezgeb.R
 import et.alpha.mezgeb.data.local.DatabaseTest
 import et.alpha.mezgeb.data.local.T0
 import et.alpha.mezgeb.data.local.entity.ReconciliationSessionEntity
 import et.alpha.mezgeb.data.repo.ReconciliationRepository
+import et.alpha.mezgeb.data.settings.AppLanguage
+import et.alpha.mezgeb.data.settings.LanguagePreference
 import et.alpha.mezgeb.data.settings.SettingsHarness
 import et.alpha.mezgeb.data.settings.SettingsRepository
 import et.alpha.mezgeb.domain.model.SessionStatus
@@ -25,6 +30,7 @@ import et.alpha.mezgeb.util.MezgebDates
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -36,6 +42,7 @@ import org.robolectric.util.ReflectionHelpers
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.Locale
 
 /**
  * The reconciliation nudge.
@@ -220,6 +227,32 @@ class ReconcileReminderWorkerTest : DatabaseTest() {
         assertEquals(LaunchRequest.ACTION_OPEN_RECONCILE, intent.action)
         assertEquals(MainActivity::class.java.name, intent.component?.className)
         assertEquals(MezgebDestination.Reconcile, LaunchRequest.destinationFor(intent))
+    }
+
+    @Test
+    fun `before Android 13 the reminder speaks the language chosen in the app`() = runTest {
+        // From Android 13 the platform applies the choice to the whole app. Before that
+        // only the Activity was wrapped, and a worker has none.
+        settings.markFirstRun(T0)
+        val realSdk = Build.VERSION.SDK_INT
+        val realLocale = Locale.getDefault()
+        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", Build.VERSION_CODES.S_V2)
+        try {
+            LanguagePreference(context).set(AppLanguage.AMHARIC)
+            worker(now = T0 + 8 * DAY).doWork()
+        } finally {
+            ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", realSdk)
+            Locale.setDefault(realLocale)
+        }
+
+        val amharic = Configuration(context.resources.configuration)
+            .apply { setLocale(Locale.forLanguageTag("am")) }
+            .let(context::createConfigurationContext)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val title = Shadows.shadowOf(manager).allNotifications.single()
+            .extras.getString(Notification.EXTRA_TITLE)
+        assertEquals(amharic.getString(R.string.reconcile_reminder_title), title)
+        assertNotEquals(context.getString(R.string.reconcile_reminder_title), title)
     }
 
     private fun postedNotifications(): Int {

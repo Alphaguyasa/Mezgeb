@@ -24,6 +24,7 @@ import et.alpha.mezgeb.capture.CaptureOutcome
 import et.alpha.mezgeb.capture.CapturedMessage
 import et.alpha.mezgeb.capture.MessageSink
 import et.alpha.mezgeb.data.settings.SettingsRepository
+import et.alpha.mezgeb.data.settings.inAppLanguage
 import et.alpha.mezgeb.domain.model.CaptureSource
 import java.time.Clock
 
@@ -140,11 +141,12 @@ class SmsImportWorker @AssistedInject constructor(
     }
 
     private fun foregroundInfo(scanned: Int, total: Int): ForegroundInfo {
-        createChannel()
+        val words = context.inAppLanguage()
+        createChannel(words)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setContentTitle(context.getString(R.string.sms_import_notification_title))
+            .setContentTitle(words.getString(R.string.sms_import_notification_title))
             .setContentText(
-                context.getString(R.string.sms_import_notification_progress, scanned, total),
+                words.getString(R.string.sms_import_notification_progress, scanned, total),
             )
             .setSmallIcon(R.drawable.ic_stat_mezgeb)
             .setOngoing(true)
@@ -159,13 +161,13 @@ class SmsImportWorker @AssistedInject constructor(
         }
     }
 
-    private fun createChannel() {
+    private fun createChannel(words: Context) {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            context.getString(R.string.sms_import_channel_name),
+            words.getString(R.string.sms_import_channel_name),
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = context.getString(R.string.sms_import_channel_description)
+            description = words.getString(R.string.sms_import_channel_description)
             setShowBadge(false)
         }
         NotificationManagerCompat.from(context).createNotificationChannel(channel)
