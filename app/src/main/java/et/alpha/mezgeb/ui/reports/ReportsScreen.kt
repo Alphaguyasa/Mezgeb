@@ -64,6 +64,7 @@ import et.alpha.mezgeb.domain.report.DailyNet
 import et.alpha.mezgeb.domain.report.Report
 import et.alpha.mezgeb.domain.report.ReportPeriod
 import et.alpha.mezgeb.ui.common.categoryLabel
+import et.alpha.mezgeb.ui.common.launchIfPossible
 import et.alpha.mezgeb.ui.common.openToReplace
 import et.alpha.mezgeb.ui.common.rememberDayLabel
 import et.alpha.mezgeb.ui.common.spokenDailyNet
@@ -133,12 +134,11 @@ fun ReportsRoute(
         onEvent = viewModel::onEvent,
         onExport = { kind ->
             pendingKind = kind
-            createDocument.launch(
-                ExportRequest(
-                    fileName = viewModel.suggestedFileName(kind),
-                    mimeType = viewModel.mimeType(kind),
-                ),
+            val request = ExportRequest(
+                fileName = viewModel.suggestedFileName(kind),
+                mimeType = viewModel.mimeType(kind),
             )
+            if (!createDocument.launchIfPossible(request)) viewModel.exportPickerMissing()
         },
         modifier = modifier,
     )

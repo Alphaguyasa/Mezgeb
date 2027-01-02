@@ -301,6 +301,16 @@ class SettingsViewModel @Inject constructor(
     /** The picker was closed without choosing a file. */
     fun backupFileCancelled() = clearHeldPassphrase()
 
+    /** The phone has nothing to choose a place for the file with. */
+    fun backupPickerMissing() {
+        clearHeldPassphrase()
+        _state.update { it.copy(message = SettingsMessage.BackupFailed) }
+    }
+
+    /** The phone has nothing to choose the backup with. */
+    fun restorePickerMissing() =
+        _state.update { it.copy(message = SettingsMessage.RestoreFailed(RestoreFailure.MALFORMED)) }
+
     /**
      * Writes the backup to the file the picker returned, with the passphrase held by
      * [holdBackupPassphrase].
@@ -351,7 +361,13 @@ class SettingsViewModel @Inject constructor(
             // taken in demo mode holds the demo shop, and stamping it would quiet the
             // reminder for a ledger that was never saved (ROADMAP R23).
             if (result.isSuccess && !demoMode.isEnabled()) {
-                settings.recordBackup(clock.millis())
+                try {
+                    settings.recordBackup(clock.millis())
+                } catch (_: IOException) {
+                    // The backup is whole, often on a card or a drive with room to spare.
+                    // Only the date of it did not fit on this phone: the reminder comes
+                    // back too early, which is better than closing the app here.
+                }
             }
             _state.update {
                 it.copy(

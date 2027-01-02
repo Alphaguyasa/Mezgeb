@@ -1,9 +1,22 @@
 package et.alpha.mezgeb.ui.common
 
+import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.net.Uri
+import androidx.activity.result.ActivityResultLauncher
 import java.io.FileNotFoundException
 import java.io.OutputStream
+
+/**
+ * Opens the system picker, or returns false when the phone has none. Some are sold with
+ * it taken out, and there "Save a backup" closed the app.
+ */
+internal fun <I> ActivityResultLauncher<I>.launchIfPossible(input: I): Boolean = try {
+    launch(input)
+    true
+} catch (ignored: ActivityNotFoundException) {
+    false
+}
 
 /**
  * Opens a file the system picker returned so that what is written is all it holds.
