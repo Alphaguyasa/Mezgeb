@@ -21,6 +21,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import et.alpha.mezgeb.R
 import et.alpha.mezgeb.data.settings.SettingsRepository
+import et.alpha.mezgeb.data.settings.inAppLanguage
 import et.alpha.mezgeb.domain.lock.AppLockRepository
 import et.alpha.mezgeb.navigation.LaunchRequest
 import et.alpha.mezgeb.util.MezgebDates
@@ -114,27 +115,28 @@ class ClosingCheckWorker @AssistedInject constructor(
         if (!granted) return
 
         val manager = NotificationManagerCompat.from(context)
+        val words = context.inAppLanguage()
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                context.getString(R.string.closing_check_channel),
+                words.getString(R.string.closing_check_channel),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = context.getString(R.string.closing_check_channel_description)
+                description = words.getString(R.string.closing_check_channel_description)
             },
         )
 
         // What the phone's own lock screen may show, and all there is when Mezgeb has a
         // PIN: an owner who locked the ledger did not mean its takings to be read from
         // the notification shade. A PIN store that cannot be read counts as a PIN.
-        val withoutAmounts = note(context.getString(R.string.closing_check_title_items))
+        val withoutAmounts = note(words.getString(R.string.closing_check_title_items))
         val isLocked = runCatching { appLock.isLockEnabled() }.getOrDefault(true)
         if (isLocked) {
             manager.notify(NOTIFICATION_ID, withoutAmounts.build())
             return
         }
 
-        val (title, body) = texts(context, check)
+        val (title, body) = texts(words, check)
         manager.notify(
             NOTIFICATION_ID,
             note(title)
