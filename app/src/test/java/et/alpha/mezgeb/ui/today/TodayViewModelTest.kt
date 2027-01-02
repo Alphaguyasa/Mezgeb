@@ -301,6 +301,25 @@ class TodayViewModelTest : DatabaseTest() {
     }
 
     @Test
+    fun `times written while the clock was ahead do not silence the warnings for good`() = runTest {
+        val settings = settingsHarness.repository
+        val nextYear = now + 365 * MezgebDates.DAY_MILLIS
+        val lastWeek = now - 7 * MezgebDates.DAY_MILLIS
+        settings.markFirstRun(lastWeek)
+        settings.recordCapture(nextYear)
+        settings.recordBackup(nextYear)
+        settings.dismissBackupReminder(nextYear)
+
+        viewModel().onEvent(TodayEvent.Refresh)
+
+        assertEquals(now, settings.observeLastCaptureAt().first())
+        assertEquals(now, settings.observeLastBackupAt().first())
+        assertEquals(now, settings.observeBackupReminderDismissedAt().first())
+        // A time that has passed is a fact and stays.
+        assertEquals(lastWeek, settings.observeFirstRunAt().first())
+    }
+
+    @Test
     fun `a failed background write is shown with its count and time`() = runTest {
         settingsHarness.repository.recordBackgroundFailure(at = now - 60_000)
         settingsHarness.repository.recordBackgroundFailure(at = now - 1_000)
